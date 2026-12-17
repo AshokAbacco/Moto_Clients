@@ -304,6 +304,7 @@ export default function HomeScreen() {
         loading: garageLoading,
         title: "Popular Services Near You",
       },
+      { id: "used-vehicles", type: "usedVehicles" },
       { id: "garages", type: "garages", data: garages, loading: garageLoading },
       { id: "membership", type: "membership" },
       { id: "curated", type: "curated", data: packages },

@@ -46,6 +46,26 @@ export default function AccountMenuList() {
         // },
       ],
     },
+    {
+      sectionTitle: "Used Vehicles",
+      items: [
+        {
+          title: "Vehicle Cart",
+          icon: "cart-outline",
+          path: "/used-vehicles/cart",
+        },
+        {
+          title: "My Vehicle Requests",
+          icon: "document-text-outline",
+          path: "/used-vehicles/requests",
+        },
+        {
+          title: "Chats with Sellers",
+          icon: "chatbubbles-outline",
+          path: "/used-vehicles/chats",
+        },
+      ],
+    },
     // {
     //   sectionTitle: "Rewards & Partners",
     //   items: [

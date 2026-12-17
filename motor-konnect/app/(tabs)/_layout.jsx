@@ -13,6 +13,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const TABS = [
   { name: "home", title: "Home", icon: "home-outline", iconActive: "home" },
   {
+    name: "buy-vehicle",
+    title: "Buy Vehicle",
+    icon: "car-sport-outline",
+    iconActive: "car-sport",
+  },
+  {
     name: "gostore",
     title: "Store",
     icon: "bag-handle-outline",
@@ -118,6 +124,8 @@ export default function TabsLayout() {
             tabBarLabel: ({ focused, color }) => (
               <Text
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
                 style={[
                   styles.label,
                   {
