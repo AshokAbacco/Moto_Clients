@@ -21,6 +21,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import api from "../services/apiClient";
 import { ENDPOINTS } from "../services/endpoints";
 import { setToken, removeToken, getToken } from "../services/storage.service";
+import { forgetPushToken } from "../services/pushToken.service";
 import { fetchProfileImage } from "../services/profileImage.service";
 import {
   getGuestVehicle,
@@ -71,6 +72,7 @@ export function AuthProvider({ children }) {
   // Log out (only place the session is cleared, apart from a 401)
   // ===============================
   const logout = useCallback(async () => {
+    await forgetPushToken();
     await removeToken();
     delete api.defaults.headers.common.Authorization;
     setUser(null);

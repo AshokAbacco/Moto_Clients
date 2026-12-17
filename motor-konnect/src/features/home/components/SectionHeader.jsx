@@ -3,7 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../../hooks/useTheme.js";
 import { useRouter } from "expo-router";
 
-export default function SectionHeader({ title, seeAllPath }) {
+export default function SectionHeader({ title, seeAllPath, onSeeAll }) {
   const { theme } = useTheme();
   const router = useRouter();
 
@@ -11,9 +11,9 @@ export default function SectionHeader({ title, seeAllPath }) {
     <View style={styles.container}>
       <Text style={[styles.title, { color: theme.colors.text }]}>{title}</Text>
 
-      {seeAllPath && (
+      {(seeAllPath || onSeeAll) && (
         <TouchableOpacity
-          onPress={() => router.push(seeAllPath)}
+          onPress={onSeeAll || (() => router.push(seeAllPath))}
           style={styles.seeAll}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >

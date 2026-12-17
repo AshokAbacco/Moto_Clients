@@ -9,6 +9,7 @@ import packageRoutes from "./package.routes.js";
 import notificationRoutes from "./notification.routes.js"; // ← NEW
 import sparePartsRoutes from "./sparePartsRoutes.js";
 import chatRoutes from "./chat.routes.js";
+import usedVehiclesRoutes from "./usedVehiclesRoutes.js";
 
 const router = express.Router();
 
@@ -22,4 +23,5 @@ router.use("/packages", packageRoutes);
 router.use("/notifications", notificationRoutes);
 router.use("/spare-parts", sparePartsRoutes);
 router.use("/chat", chatRoutes);
+router.use("/used-vehicles", usedVehiclesRoutes);
 export default router;

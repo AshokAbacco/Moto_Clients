@@ -19,6 +19,7 @@ import { CartProvider } from "../src/providers/CartProvider";
 import { PartsCartProvider } from "../src/providers/PartsCartProvider";
 import { LoginSheetProvider } from "../src/providers/LoginSheetProvider";
 import { getSelectedVehicle } from "../src/features/vehicle/vehicle.service";
+import { UsedVehicleNotifications } from "../src/features/usedVehicles/notifications";
 import ChatWidget from "../src/components/chat/ChatWidget";
 
 // ─── Custom Toast Config ──────────────────────────────────────────────────────
@@ -159,6 +160,7 @@ export default function RootLayout() {
                           />
                         </Stack>
                         <ChatWidget />
+                        <UsedVehicleNotifications />
                       </AppGuard>
                     </LoginSheetProvider>
                   </PartsCartProvider>

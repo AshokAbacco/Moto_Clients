@@ -5,6 +5,7 @@ import CuratedServices from "./CuratedServices";
 import AssistBanner from "./AssistBanner";
 import VehicleSelector from "./VehicleSelector";
 import GarageList from "./GarageList";
+import HomeUsedVehicles from "../../usedVehicles/HomeUsedVehicles";
 import ServiceCardList from "../../../components/ServiceCardList";
 // ❌ UnifiedSearchResults.jsx is replaced by ServiceCardList — delete that
 // file, nothing imports it anymore.
@@ -27,6 +28,9 @@ export default function SectionRenderer({ section }) {
 
     case "garages":
       return <GarageList garages={section.data} loading={section.loading} />;
+
+    case "usedVehicles":
+      return <HomeUsedVehicles />;
 
     case "curated":
       return <CuratedServices data={section.data} />;
