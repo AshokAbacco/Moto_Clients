@@ -16,7 +16,7 @@ datasource db {
 
 model User {
   id         String   @id @default(uuid())
-  email      String   @unique
+  email      String?  @unique // optional — app users sign up with phone OTP
   username   String?  @unique
   password   String?
   role       Role     @default(BUYER)
@@ -24,6 +24,10 @@ model User {
   lastName   String?
   phone      String?  @unique
   avatar     String?
+  // Motor Konnect app profile (restored — removed on 2026-10-12 but the app uses them)
+  dob              String?
+  profileImage     Bytes?
+  profileImageType String?
   isVerified Boolean  @default(false)
   isActive   Boolean  @default(true)
   isBlocked  Boolean  @default(false)

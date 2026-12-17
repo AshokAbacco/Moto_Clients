@@ -304,6 +304,7 @@ export default function HomeScreen() {
         loading: garageLoading,
         title: "Popular Services Near You",
       },
+      { id: "used-vehicles", type: "usedVehicles" },
       { id: "garages", type: "garages", data: garages, loading: garageLoading },
       { id: "membership", type: "membership" },
       { id: "curated", type: "curated", data: packages },
@@ -352,7 +353,7 @@ export default function HomeScreen() {
             </View>
           ) : null
         }
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
           { useNativeDriver: false },

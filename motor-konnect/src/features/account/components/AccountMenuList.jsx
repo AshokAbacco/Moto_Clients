@@ -30,6 +30,11 @@ export default function AccountMenuList() {
       items: [
         { title: "My Vehicles", icon: "car-outline", path: "/vehicles" },
         {
+          title: "My Parts Orders",
+          icon: "bag-handle-outline",
+          path: "/parts/orders",
+        },
+        {
           title: "Service History",
           icon: "time-outline",
           path: "/service-history",
@@ -39,6 +44,36 @@ export default function AccountMenuList() {
         //   icon: "calendar-outline",
         //   path: "/appointments",
         // },
+      ],
+    },
+    {
+      sectionTitle: "Used Vehicles",
+      items: [
+        {
+          title: "Vehicle Cart",
+          icon: "cart-outline",
+          path: "/used-vehicles/cart",
+        },
+        {
+          title: "My Vehicle Requests",
+          icon: "document-text-outline",
+          path: "/used-vehicles/requests",
+        },
+        {
+          title: "Vehicle Chats",
+          icon: "chatbubbles-outline",
+          path: "/used-vehicles/chats",
+        },
+        {
+          title: "Sell My Vehicle",
+          icon: "pricetag-outline",
+          path: "/used-vehicles/sell",
+        },
+        {
+          title: "Requests from Buyers",
+          icon: "mail-open-outline",
+          path: "/used-vehicles/sell/requests",
+        },
       ],
     },
     // {
