@@ -153,6 +153,7 @@ export function Field({ label, error, style, ...props }) {
             borderColor: error ? c.danger : c.border,
             backgroundColor: c.surface,
           },
+          props.multiline && styles.multiline,
         ]}
         {...props}
       />
@@ -291,6 +292,7 @@ const styles = StyleSheet.create({
     height: 46,
     fontSize: 15,
   },
+  multiline: { height: 110, paddingTop: 12, textAlignVertical: "top" },
   error: { fontSize: 12, marginTop: 4 },
   stepper: {
     flexDirection: "row",

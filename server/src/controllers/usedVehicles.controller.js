@@ -18,29 +18,43 @@ const apiUrl = () =>
 
 const TIMEOUT = 60000; // VehicleHub may be waking up (Render free plan)
 
+const UPLOAD_TIMEOUT = 180000;
+const MAX_UPLOAD = 60 * 1024 * 1024;
+
 const customerHeaders = async (userId) => {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { fullName: true, lastName: true } });
   const name = [user?.fullName, user?.lastName].filter(Boolean).join(" ").trim();
   return { "X-Customer-Id": userId, ...(name && { "X-Customer-Name": encodeURIComponent(name) }) };
 };
 
-/** Forward to VehicleHub and pass its answer (or its error message) straight back to the app */
-const forward = (method, path, body) => async (req, res) => {
+/**
+ * Forward to VehicleHub and pass its answer (or its error message) straight back to the app.
+ * upload: photos are passed on as they arrive, without keeping them in this server's memory.
+ */
+export const forward = (method, path, body, { upload = false } = {}) => async (req, res) => {
   try {
     const key = process.env.VEHICLEHUB_PARTNER_KEY || "";
     if (!key) {
       console.error("VEHICLEHUB_PARTNER_KEY is missing on the server");
       return res.status(503).json({ success: false, message: "Used vehicles are not available yet. Please try again later." });
     }
+    if (upload) {
+      const size = Number(req.get("content-length"));
+      if (!req.is("multipart/form-data") || !size) return res.status(400).json({ success: false, message: "Could not read the photos." });
+      if (size > MAX_UPLOAD) return res.status(413).json({ success: false, message: "The photos are too large. Please use fewer photos." });
+    }
     const r = await axios({
       method,
       url: `${apiUrl()}/api/partner${path(req)}`,
       params: method === "get" ? req.query : undefined,
-      data: body ? body(req) : undefined,
-      timeout: TIMEOUT,
+      data: upload ? req : body ? body(req) : undefined,
+      timeout: upload ? UPLOAD_TIMEOUT : TIMEOUT,
+      // A photo stream can't be sent twice, so redirects are off
+      ...(upload && { maxBodyLength: MAX_UPLOAD, maxRedirects: 0 }),
       headers: {
         Accept: "application/json",
         "X-Partner-Key": key,
+        ...(upload && { "Content-Type": req.get("content-type"), "Content-Length": req.get("content-length") }),
         ...(req.user ? await customerHeaders(req.user.id) : {}),
       },
     });
@@ -58,8 +72,8 @@ const forward = (method, path, body) => async (req, res) => {
   }
 };
 
-const id = (value) => encodeURIComponent(String(value));
-const pick = (...keys) => (req) => Object.fromEntries(keys.filter((k) => req.body?.[k] !== undefined).map((k) => [k, req.body[k]]));
+export const id = (value) => encodeURIComponent(String(value));
+export const pick = (...keys) => (req) => Object.fromEntries(keys.filter((k) => req.body?.[k] !== undefined).map((k) => [k, req.body[k]]));
 
 // Browse
 export const listVehicles = forward("get", () => "/vehicles");

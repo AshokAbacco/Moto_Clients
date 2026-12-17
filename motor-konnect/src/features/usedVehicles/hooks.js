@@ -1,5 +1,6 @@
 // Data hooks for the used-vehicle screens. Keys include the user id, so one
 // person's cart, requests and chats never show after another person logs in.
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "@react-navigation/native";
 import { useAuth } from "../../providers/AuthProvider";
@@ -40,6 +41,17 @@ export const useChats = () =>
 export const useMessages = (id) =>
   useMine(`messages-${id}`, () => used.messages(id), { refetchInterval: 4000 });
 
+// Selling
+export const useSeller = () => useMine("seller", used.seller);
+export const useMyVehicles = () => useMine("my-vehicles", used.myVehicles);
+export const useBuyerRequests = () =>
+  useMine("buyer-requests", used.buyerRequests);
+export const useMyVehicle = (id) =>
+  useMine(`my-vehicle-${id}`, () => used.myVehicle(id), {
+    enabled: Boolean(id),
+    gcTime: 0, // the form must always start from the saved vehicle
+  });
+
 /** Run an action, then refresh everything of this user (cart, requests, chats, details) */
 export function useAction(fn, options = {}) {
   const client = useQueryClient();
@@ -60,3 +72,15 @@ export function useRequireLogin() {
   const { openLoginSheet } = useLoginSheet();
   return (action) => (user ? action() : openLoginSheet());
 }
+
+// Pull-to-refresh props. Shows the spinner only when the user pulls: when a
+// list reloads by itself behind another screen, iOS can leave it spinning.
+export const usePullToRefresh = (refetch) => {
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
+  return { refreshing, onRefresh };
+};
