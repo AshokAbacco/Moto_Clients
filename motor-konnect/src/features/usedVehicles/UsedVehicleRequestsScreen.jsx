@@ -15,7 +15,7 @@ import { useTheme } from "../../hooks/useTheme";
 import { usedVehiclesApi as used } from "../../services/usedVehicles.service";
 import { formatPrice } from "../gostore/utils/price";
 import { Card, PrimaryButton, StatusPill } from "../partsOrders/ui";
-import { BUY_TAB, useAction, useMyRequests } from "./hooks";
+import { BUY_TAB, useAction, useMyRequests, usePullToRefresh } from "./hooks";
 import {
   dateText,
   Notice,
@@ -89,6 +89,7 @@ export default function UsedVehicleRequestsScreen() {
   const router = useRouter();
   const openVehicle = useOpenVehicle();
   const query = useMyRequests();
+  const pull = usePullToRefresh(query.refetch);
   const cancel = useAction(used.cancelRequest, {
     onSuccess: () =>
       Toast.show({ type: "success", text1: "Request cancelled" }),
@@ -159,8 +160,7 @@ export default function UsedVehicleRequestsScreen() {
             contentContainerStyle={styles.list}
             refreshControl={
               <RefreshControl
-                refreshing={query.isRefetching}
-                onRefresh={() => query.refetch()}
+                {...pull}
                 tintColor={c.primary}
                 colors={[c.primary]}
               />

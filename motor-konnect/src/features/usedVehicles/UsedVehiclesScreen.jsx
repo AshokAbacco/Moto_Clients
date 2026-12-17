@@ -19,7 +19,7 @@ import useDebounce from "../../hooks/useDebounce";
 import { usedVehiclesApi } from "../../services/usedVehicles.service";
 import { apiErrorMessage } from "../../services/apiClient";
 import { Field, PrimaryButton, SectionTitle } from "../partsOrders/ui";
-import { ROOT, useChats, useVehicleCart } from "./hooks";
+import { ROOT, useChats, useVehicleCart, usePullToRefresh } from "./hooks";
 import {
   BottomSheet,
   HeaderIcon,
@@ -38,7 +38,7 @@ const SORTS = [
   ["year_new", "Newest model"],
 ];
 
-function Chip({ label, selected, onPress }) {
+export function Chip({ label, selected, onPress }) {
   const { theme } = useTheme();
   const c = theme.colors;
   return (
@@ -127,11 +127,23 @@ function FilterSheet({ visible, value, onApply, onClose }) {
           ) : null,
         )}
         <View style={[styles.pair, { marginTop: 18 }]}>
-          <Field label="Min price (₹)" placeholder="0" {...digits("minPrice")} />
-          <Field label="Max price (₹)" placeholder="Any" {...digits("maxPrice")} />
+          <Field
+            label="Min price (₹)"
+            placeholder="0"
+            {...digits("minPrice")}
+          />
+          <Field
+            label="Max price (₹)"
+            placeholder="Any"
+            {...digits("maxPrice")}
+          />
         </View>
         <View style={styles.pair}>
-          <Field label="Model year from" placeholder="Any" {...digits("minYear")} />
+          <Field
+            label="Model year from"
+            placeholder="Any"
+            {...digits("minYear")}
+          />
           <Field label="Max km driven" placeholder="Any" {...digits("maxKm")} />
         </View>
       </ScrollView>
@@ -176,6 +188,7 @@ export default function UsedVehiclesScreen() {
     getNextPageParam: (last) => (last?.hasMore ? last.page + 1 : undefined),
     placeholderData: (previous) => previous,
   });
+  const pull = usePullToRefresh(query.refetch);
 
   // A vehicle added while scrolling can repeat on the next page
   const seen = new Set();
@@ -272,6 +285,26 @@ export default function UsedVehiclesScreen() {
             <VehicleCard vehicle={item} onPress={() => openVehicle(item.id)} />
           )}
           contentContainerStyle={styles.list}
+          ListHeaderComponent={
+            <Pressable
+              onPress={() => router.push("/used-vehicles/sell")}
+              accessibilityRole="button"
+              style={[
+                styles.sell,
+                { backgroundColor: c.primarySoft, borderColor: c.border },
+              ]}
+            >
+              <Ionicons name="pricetag-outline" size={20} color={c.primary} />
+              <Text style={[styles.sellText, { color: c.text }]}>
+                Sell your vehicle
+              </Text>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={c.textSecondary}
+              />
+            </Pressable>
+          }
           keyboardDismissMode="on-drag"
           onEndReachedThreshold={0.5}
           onEndReached={() =>
@@ -281,8 +314,7 @@ export default function UsedVehiclesScreen() {
           }
           refreshControl={
             <RefreshControl
-              refreshing={query.isRefetching && !query.isFetchingNextPage}
-              onRefresh={() => query.refetch()}
+              {...pull}
               tintColor={c.primary}
               colors={[c.primary]}
             />
@@ -349,6 +381,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   list: { padding: 16, gap: 14, flexGrow: 1 },
+  sell: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    minHeight: 50,
+  },
+  sellText: { flex: 1, fontSize: 15, fontWeight: "700" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     borderWidth: 1,

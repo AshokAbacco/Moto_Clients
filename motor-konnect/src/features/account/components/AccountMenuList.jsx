@@ -60,9 +60,19 @@ export default function AccountMenuList() {
           path: "/used-vehicles/requests",
         },
         {
-          title: "Chats with Sellers",
+          title: "Vehicle Chats",
           icon: "chatbubbles-outline",
           path: "/used-vehicles/chats",
+        },
+        {
+          title: "Sell My Vehicle",
+          icon: "pricetag-outline",
+          path: "/used-vehicles/sell",
+        },
+        {
+          title: "Requests from Buyers",
+          icon: "mail-open-outline",
+          path: "/used-vehicles/sell/requests",
         },
       ],
     },

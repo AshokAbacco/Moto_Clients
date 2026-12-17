@@ -81,6 +81,10 @@ export function UsedVehicleNotifications() {
         });
       else if (data?.screen === "requests")
         router.push("/used-vehicles/requests");
+      else if (data?.screen === "my-vehicles")
+        router.push("/used-vehicles/sell");
+      else if (data?.screen === "buyer-requests")
+        router.push("/used-vehicles/sell/requests");
     };
     // App was closed and opened by tapping the notification
     const first = N.getLastNotificationResponse?.();

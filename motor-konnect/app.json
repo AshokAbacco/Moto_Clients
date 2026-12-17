@@ -3,7 +3,7 @@
   "expo": {
     "name": "MotorKonnect",
     "slug": "motorkonnect",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/IconOnly_NoBuffer.png",
     "scheme": "client",

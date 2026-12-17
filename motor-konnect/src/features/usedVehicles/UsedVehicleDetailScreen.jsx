@@ -172,7 +172,7 @@ function VehicleDetail({ vehicle: v }) {
               )}
             </View>
           )}
-          {v.live && v.hidePhone && (
+          {v.live && v.hidePhone && !v.isMine && (
             <Text style={[styles.muted, { color: c.textSecondary }]}>
               The seller shares their phone number after accepting your buy
               request.
@@ -220,7 +220,13 @@ function VehicleDetail({ vehicle: v }) {
           { backgroundColor: c.surface, borderTopColor: c.border },
         ]}
       >
-        {hasRequest ? (
+        {v.isMine ? (
+          <PrimaryButton
+            title="Manage my vehicle"
+            style={{ flex: 1 }}
+            onPress={() => router.push("/used-vehicles/sell")}
+          />
+        ) : hasRequest ? (
           <PrimaryButton
             title={
               status === "ACCEPTED"
@@ -275,7 +281,7 @@ export default function UsedVehicleDetailScreen() {
     <Screen
       title={query.data?.brand || "Vehicle"}
       right={
-        query.data ? (
+        query.data && !query.data.isMine ? (
           <HeaderIcon
             icon="flag-outline"
             label="Report this vehicle"
