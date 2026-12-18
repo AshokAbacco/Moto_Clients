@@ -24,6 +24,7 @@
 // CRM's "add service" form sends a real category field through the API.
 
 import api from "./apiClient";
+import { score as fuzzyScore } from "../utils/fuzzySearch";
 
 /**
  * Catalog search — generic service types (AC repair, tyres, etc), NOT
@@ -132,25 +133,71 @@ export const flattenGarage = (
 };
 
 /**
- * Garage-comparison search — flattens every matching nested service
- * across all loaded garages into rows carrying real garageId/garageName.
- * This is the ONLY source with real per-garage pricing + garage
- * attribution, because garages live entirely outside Prisma right now.
+ * Home search: garages AND services, forgiving about capitals, dashes, spaces and small
+ * spelling mistakes ("ac bowler" finds "AC-blower"; see utils/fuzzySearch.js).
+ *   - garages whose name / area matches
+ *   - services whose name / category matches, or that belong to a matching garage
+ * Best matches first.
  */
-export const flattenGarageMatches = (garages, query) => {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
+export const searchGaragesAndServices = (garages, query, { limit = 60 } = {}) => {
+  const q = String(query || "").trim();
+  if (!q) return { garages: [], services: [] };
 
+  const garageHits = [];
+  const serviceHits = [];
   const seen = new Set();
-  const rows = [];
+
   garages.forEach((garage) => {
-    flattenGarage(garage, seen).forEach((row) => {
-      const haystack = `${row.serviceName || ""}`.toLowerCase();
-      if (haystack.includes(q)) rows.push(row);
+    const garageName = garage.companyName || garage.name || garage.username || "";
+    const area = garage.companyAddress || garage.address || garage.city || "";
+    const garageScore = fuzzyScore(q, [
+      [garageName, 3],
+      [area, 1.5],
+    ]);
+    if (garageScore > 0) garageHits.push({ garage, score: garageScore });
+
+    garage.services?.forEach((main) => {
+      main.sections?.forEach((section) => {
+        section.services?.forEach((svc) => {
+          const s = fuzzyScore(q, [
+            [svc.name, 3],
+            [section.name, 1.5],
+            [main.name, 1.5],
+            [garageName, 1],
+            [area, 0.5],
+          ]);
+          if (!s) return;
+          const garageId = garage.id ?? garage.userId;
+          const key = `${svc.id}-${garageId}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          serviceHits.push({
+            score: s,
+            row: {
+              ...svc,
+              serviceId: svc.id,
+              serviceName: svc.name,
+              garageId,
+              garageName: garageName || "Unknown Garage",
+              garageRating: garage.avgRating ?? 4.5,
+              garageVerified: !!garage.isVerified,
+            },
+          });
+        });
+      });
     });
   });
-  return rows;
+
+  const byScore = (a, b) => b.score - a.score;
+  return {
+    garages: garageHits.sort(byScore).map((h) => h.garage),
+    services: serviceHits.sort(byScore).slice(0, limit).map((h) => h.row),
+  };
 };
+
+/** Old name kept for any other caller: service rows only. */
+export const flattenGarageMatches = (garages, query) =>
+  searchGaragesAndServices(garages, query).services;
 
 /**
  * Home's default "browse services" listing — every real, garage-linked,

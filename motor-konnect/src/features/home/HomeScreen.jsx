@@ -10,7 +10,7 @@ import StickyHeader from "./components/StickyHeader";
 import HomeHeader from "./components/HomeHeader";
 import api from "../../services/apiClient";
 import {
-  flattenGarageMatches,
+  searchGaragesAndServices,
   flattenAllGarageServices,
   flattenGarage,
 } from "../../services/search.service";
@@ -53,7 +53,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       hydrateVehicleType();
-      hydrateGarages(); // no-ops if already loaded
+      hydrateGarages({ maxAgeMs: 60 * 1000 }); // reloads in the background if older than a minute
     }, []),
   );
 
@@ -210,12 +210,9 @@ export default function HomeScreen() {
     let cancelled = false;
     const run = async () => {
       setSearching(true);
-      const garageRows = flattenGarageMatches(garages, q);
-      console.log(
-        `🔍 [DEBUG] search "${q}" -> ${garageRows.length} garage-linked matches`,
-      );
+      const found = searchGaragesAndServices(garages, q);
       if (!cancelled) {
-        setSearchResults({ garageRows });
+        setSearchResults({ garageRows: found.services, garages: found.garages });
         setSearching(false);
       }
     };
@@ -267,14 +264,26 @@ export default function HomeScreen() {
 
   const sections = useMemo(() => {
     if (isSearching) {
-      return [
-        {
-          id: "garage-matches",
-          type: "unifiedSearch",
-          data: searchResults?.garageRows || [],
-          loading: searching,
-        },
-      ];
+      const q = searchQuery.trim();
+      const matchedGarages = searchResults?.garages || [];
+      const results = [];
+      if (matchedGarages.length) {
+        results.push({
+          id: "garage-name-matches",
+          type: "garages",
+          data: matchedGarages,
+          title: "Garages",
+        });
+      }
+      results.push({
+        id: "garage-matches",
+        type: "unifiedSearch",
+        data: searchResults?.garageRows || [],
+        loading: searching || garageLoading,
+        title: matchedGarages.length ? "Services" : undefined,
+        emptyText: `No services match "${q}". Try another word.`,
+      });
+      return results;
     }
 
     const sects = [
@@ -324,6 +333,7 @@ export default function HomeScreen() {
     isSearching,
     searchResults,
     searching,
+    searchQuery,
   ]);
 
   return (

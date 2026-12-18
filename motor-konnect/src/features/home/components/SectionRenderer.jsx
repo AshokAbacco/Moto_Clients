@@ -27,7 +27,13 @@ export default function SectionRenderer({ section }) {
       );
 
     case "garages":
-      return <GarageList garages={section.data} loading={section.loading} />;
+      return (
+        <GarageList
+          garages={section.data}
+          loading={section.loading}
+          title={section.title}
+        />
+      );
 
     case "usedVehicles":
       return <HomeUsedVehicles />;
@@ -51,6 +57,7 @@ export default function SectionRenderer({ section }) {
           rows={section.data}
           loading={section.loading}
           title={section.title}
+          emptyText={section.emptyText}
         />
       );
 

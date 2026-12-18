@@ -14,7 +14,7 @@ import { getLowestPriceForGarage } from "../../../utils/pricing";
 
 const PRIMARY_BLUE = "#1E3A5F";
 
-export default function GarageList({ garages, loading }) {
+export default function GarageList({ garages, loading, title }) {
   const router = useRouter();
   // ✅ Reads directly from the global store now — no more prop drilling
   // selectedVehicleType down from HomeScreen -> SectionRenderer -> here.
@@ -100,7 +100,7 @@ export default function GarageList({ garages, loading }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Nearby Workshops</Text>
+      <Text style={styles.sectionTitle}>{title || "Nearby Workshops"}</Text>
       <FlatList
         data={garages}
         numColumns={2}

@@ -20,7 +20,8 @@ const CRM_TIMEOUT = 60000;
 // Last good garage list, so the app still shows garages if the CRM is
 // asleep or briefly down. Fresh for 5 minutes.
 let garagesCache = { at: 0, data: null };
-const CACHE_MS = 5 * 60 * 1000;
+// Short, so a service a garage makes live in the CRM shows in the app within a minute
+const CACHE_MS = 60 * 1000;
 
 router.get("/external/users", async (req, res) => {
   if (garagesCache.data && Date.now() - garagesCache.at < CACHE_MS) {

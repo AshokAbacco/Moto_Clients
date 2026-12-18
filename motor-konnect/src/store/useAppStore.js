@@ -73,19 +73,32 @@ const useAppStore = create((set, get) => ({
   garages: [],
   garageLoading: false,
   garageError: null,
+  garagesAt: 0, // when the list was last loaded
 
-  hydrateGarages: async () => {
-    const { garages, garageLoading } = get();
-    if (garageLoading || garages.length) return; // already loaded/loading
+  /**
+   * Loads garages once. With { maxAgeMs }, also reloads a list older than that, in the
+   * background: the current list stays on screen until the new one arrives (so a service
+   * a garage makes live in the CRM shows up without restarting the app).
+   */
+  hydrateGarages: async ({ maxAgeMs } = {}) => {
+    const { garages, garageLoading, garagesAt } = get();
+    if (garageLoading) return;
+    const stale = maxAgeMs != null && Date.now() - garagesAt > maxAgeMs;
+    if (garages.length && !stale) return; // already loaded and fresh enough
+    const background = garages.length > 0;
 
     const url = `${BASE_URL}/external/users`;
-    set({ garageLoading: true, garageError: null });
+    set({ garageLoading: !background, garageError: null });
 
     // Try twice — the first call may just wake the server up
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const { ok, status, data } = await getJson(url);
         if (!ok) {
+          if (background) {
+            set({ garageLoading: false }); // keep showing the list we have
+            return;
+          }
           if (__DEV__)
             console.log(`Garages request failed (${status}):`, data?.message);
           if (attempt < 2 && status >= 500) {
@@ -110,13 +123,22 @@ const useAppStore = create((set, get) => ({
         const filtered = rawList.filter(
           (g) => Array.isArray(g.services) && g.services.length > 0,
         );
-        set({ garages: filtered, garageLoading: false, garageError: null });
+        set({
+          garages: filtered,
+          garageLoading: false,
+          garageError: null,
+          garagesAt: Date.now(),
+        });
         return;
       } catch (e) {
         if (__DEV__) console.log("Garages request error:", e?.message);
         if (attempt < 2) {
           await wait(2000);
           continue;
+        }
+        if (background) {
+          set({ garageLoading: false }); // keep showing the list we have
+          return;
         }
         set({
           garages: [],
