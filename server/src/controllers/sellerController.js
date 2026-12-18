@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import CloudinaryService from "../config/CloudinaryService.js";
+import { setVerifiedPhone } from "./otp.controller.js";
 const prisma = new PrismaClient();
 
 // Seller Profile Controller
@@ -56,6 +57,17 @@ export const updateMyProfile = async (req, res) => {
     }
     const { phone, ...profileFields } = parsed.data;
 
+    // A new or changed phone is saved only with its OTP (send it with
+    // POST /api/auth/phone/send-otp, then pass `otp` here). Same number -> fine.
+    if (phone) {
+      const result = await setVerifiedPhone(req.user.id, phone, req.body?.otp);
+      if (!result.user) {
+        return res
+          .status(result.status)
+          .json({ success: false, message: result.message });
+      }
+    }
+
     const profilePhotoFile = getFile(req, "profilePhoto");
     let profilePhotoUrl;
     if (profilePhotoFile) {
@@ -77,10 +89,6 @@ export const updateMyProfile = async (req, res) => {
         user: { select: { fullName: true, email: true, phone: true } },
       },
     });
-
-    if (phone) {
-      await prisma.user.update({ where: { id: req.user.id }, data: { phone } });
-    }
 
     res.json({
       success: true,
@@ -282,6 +290,15 @@ export const registerSeller = async (req, res) => {
       });
     }
 
+    // The phone is saved on the user only if it is already theirs or its OTP
+    // is right (POST /api/auth/phone/send-otp, then pass `otp`).
+    const phoneResult = await setVerifiedPhone(userId, data.phone, req.body?.otp);
+    if (!phoneResult.user) {
+      return res
+        .status(phoneResult.status)
+        .json({ success: false, message: phoneResult.message });
+    }
+
     // inside registerSeller, before the transaction:
     const profilePhotoFile = getFile(req, "profilePhoto");
     const shopLogoFile = getFile(req, "shopLogo");
@@ -352,7 +369,7 @@ export const registerSeller = async (req, res) => {
 
     await prisma.user.update({
       where: { id: userId },
-      data: { role: "SELLER", fullName: data.ownerName, phone: data.phone },
+      data: { role: "SELLER", fullName: data.ownerName }, // phone saved above
     });
 
     const docsToCreate = [];

@@ -23,7 +23,14 @@ import { apiErrorMessage } from "../../services/apiClient.js";
 import { uploadProfileImage } from "../../services/profileImage.service";
 import { safeBack } from "../../utils/navigation";
 import ScreenHeader from "../../components/common/ScreenHeader";
-import { formatPhone } from "../../utils/formatPhone";
+import profileService from "./profile.service";
+
+// "+91 98450 12345" / "919845012345" → "9845012345"
+const tenDigits = (phone) =>
+  String(phone || "")
+    .replace(/\D/g, "")
+    .slice(-10);
+const isMobile = (ten) => /^[6-9]\d{9}$/.test(ten);
 
 // ─────────────────────────────────────────────────────────
 // Field — defined OUTSIDE component so it never remounts
@@ -37,6 +44,9 @@ const Field = ({
   icon,
   multiline = false,
   editable = true,
+  maxLength,
+  textContentType,
+  autoComplete,
   theme,
 }) => (
   <View style={[styles.fieldWrap, { borderBottomColor: theme.colors.border }]}>
@@ -80,6 +90,9 @@ const Field = ({
       placeholderTextColor={theme.colors.textSecondary + "80"}
       keyboardType={keyboardType}
       multiline={multiline}
+      maxLength={maxLength}
+      textContentType={textContentType}
+      autoComplete={autoComplete}
       autoCorrect={false}
       autoCapitalize="none"
       editable={editable}
@@ -145,6 +158,72 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
   const [dob, setDob] = useState(user?.dob || "");
+
+  // ── Phone (a new number is saved only after its OTP) ──
+  const savedPhone = tenDigits(user?.phone);
+  const [phone, setPhone] = useState(savedPhone);
+  const [otp, setOtp] = useState("");
+  const [sentTo, setSentTo] = useState(null); // number the OTP went to
+  const [wait, setWait] = useState(0); // seconds before "Send again"
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const phoneChanged = phone !== savedPhone;
+
+  useEffect(() => {
+    setPhone(savedPhone);
+    setOtp("");
+    setSentTo(null);
+  }, [savedPhone]);
+
+  useEffect(() => {
+    if (!wait) return undefined;
+    const timer = setTimeout(() => setWait((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+
+  const sendPhoneOtp = async () => {
+    if (!isMobile(phone)) {
+      Alert.alert("Check number", "Enter a valid 10-digit mobile number.");
+      return;
+    }
+    setSendingOtp(true);
+    try {
+      await profileService.sendPhoneOtp(phone);
+      setSentTo(phone);
+      setOtp("");
+      setWait(60);
+    } catch (err) {
+      Alert.alert(
+        "OTP not sent",
+        apiErrorMessage(err, "Couldn't send the OTP. Please try again."),
+      );
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const verifyPhone = async () => {
+    if (otp.length !== 6) {
+      Alert.alert("Enter OTP", "Enter the 6-digit OTP sent to your number.");
+      return;
+    }
+    setVerifying(true);
+    try {
+      await profileService.changePhone(phone, otp);
+      await fetchProfile(); // shows the new number everywhere
+      setOtp("");
+      setSentTo(null);
+      setWait(0);
+      Alert.alert("Number updated", "Your mobile number is verified and saved.");
+    } catch (err) {
+      Alert.alert(
+        "Not verified",
+        apiErrorMessage(err, "Couldn't verify the OTP. Please try again."),
+      );
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   // ── Address ───────────────────────────────────────────
   const [street, setStreet] = useState(user?.address?.street || "");
@@ -241,6 +320,15 @@ export default function EditProfileScreen() {
     }
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       Alert.alert("Check email", "Please enter a valid email address.");
+      return;
+    }
+    if (phoneChanged) {
+      Alert.alert(
+        "Verify your number",
+        savedPhone
+          ? "Verify the new mobile number with OTP first, or change it back."
+          : "Verify your mobile number with OTP first, or leave it empty.",
+      );
       return;
     }
     setSaving(true);
@@ -382,14 +470,90 @@ export default function EditProfileScreen() {
               theme={theme}
             />
             <Field
-              label="Phone Number"
-              value={formatPhone(user?.phone)}
-              onChangeText={() => {}}
+              label="Mobile Number (+91)"
+              value={phone}
+              onChangeText={(v) => {
+                setPhone(v.replace(/\D/g, "").slice(-10));
+                setOtp("");
+              }}
               keyboardType="phone-pad"
+              maxLength={10}
+              placeholder="10-digit mobile number"
               icon="call-outline"
-              editable={false}
               theme={theme}
             />
+            {phoneChanged && (
+              <View
+                style={[styles.otpWrap, { borderBottomColor: theme.colors.border }]}
+              >
+                <Text style={[styles.otpHint, { color: theme.colors.textSecondary }]}>
+                  {!phone
+                    ? "Your mobile number can't be removed. Enter a number or keep the old one."
+                    : "We'll send an OTP to this number. It is saved only after you verify it."}
+                </Text>
+                {!!phone && (
+                  <TouchableOpacity
+                    style={[
+                      styles.otpBtn,
+                      { borderColor: theme.colors.primary },
+                      (!isMobile(phone) || wait > 0 || sendingOtp) && {
+                        opacity: 0.5,
+                      },
+                    ]}
+                    onPress={sendPhoneOtp}
+                    disabled={!isMobile(phone) || wait > 0 || sendingOtp}
+                  >
+                    {sendingOtp ? (
+                      <ActivityIndicator size="small" color={theme.colors.primary} />
+                    ) : (
+                      <Text style={[styles.otpBtnText, { color: theme.colors.primary }]}>
+                        {wait
+                          ? `Send again in ${wait}s`
+                          : sentTo === phone
+                            ? "Send OTP again"
+                            : "Send OTP"}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                )}
+                {!!phone && sentTo === phone && (
+                  <>
+                    <Field
+                      label={`OTP sent to ${phone}`}
+                      value={otp}
+                      onChangeText={(v) => setOtp(v.replace(/\D/g, "").slice(0, 6))}
+                      keyboardType="number-pad"
+                      maxLength={6}
+                      textContentType="oneTimeCode"
+                      autoComplete="sms-otp"
+                      placeholder="6-digit OTP"
+                      icon="key-outline"
+                      theme={theme}
+                    />
+                    <TouchableOpacity
+                      style={[
+                        styles.otpBtn,
+                        {
+                          backgroundColor: theme.colors.primary,
+                          borderColor: theme.colors.primary,
+                        },
+                        (otp.length !== 6 || verifying) && { opacity: 0.6 },
+                      ]}
+                      onPress={verifyPhone}
+                      disabled={otp.length !== 6 || verifying}
+                    >
+                      {verifying ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <Text style={[styles.otpBtnText, { color: "#fff" }]}>
+                          Verify & save number
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  </>
+                )}
+              </View>
+            )}
             <Field
               label="Date of Birth"
               value={dob}
@@ -646,6 +810,18 @@ const styles = StyleSheet.create({
     paddingVertical: Platform.OS === "ios" ? 10 : 8,
     fontSize: 15,
   },
+
+  // Phone OTP
+  otpWrap: { paddingVertical: 10, borderBottomWidth: 0.5, gap: 8 },
+  otpHint: { fontSize: 12, lineHeight: 17 },
+  otpBtn: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  otpBtnText: { fontSize: 14, fontWeight: "700" },
 
   // Vehicle tabs
   vehicleTab: {
