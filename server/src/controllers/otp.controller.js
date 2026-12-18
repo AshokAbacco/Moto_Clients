@@ -100,6 +100,134 @@ export const sendOtp = async (req, res, next) => {
   }
 };
 
+/**
+ * Checks a phone OTP (ten = 10-digit mobile).
+ * -> { record } when the code is right, else { status, message }.
+ * Latest code sent to this number. A code that was already accepted is still
+ * allowed again until it expires — so if the phone lost signal after the
+ * server logged the user in, tapping Verify again just works.
+ */
+export const checkPhoneOtp = async (ten, otp) => {
+  const record = await prisma.oTP.findFirst({
+    where: { mobile: toStoredPhone(ten) },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!record) {
+    return { status: 400, message: "No OTP was sent to this number. Tap Resend OTP." };
+  }
+  if (record.expiresAt < new Date()) {
+    return { status: 400, message: "This OTP has expired. Tap Resend OTP to get a new one." };
+  }
+  if ((wrongAttempts.get(record.id) || 0) >= MAX_WRONG_ATTEMPTS) {
+    return { status: 429, message: "Too many wrong attempts. Tap Resend OTP to get a new code." };
+  }
+  if (!(await bcrypt.compare(String(otp || "").trim(), record.otp))) {
+    wrongAttempts.set(record.id, (wrongAttempts.get(record.id) || 0) + 1);
+    return { status: 400, message: "Incorrect OTP. Please check the code and try again." };
+  }
+  wrongAttempts.delete(record.id);
+  return { record };
+};
+
+/** Another account that already has this 10-digit number (any stored format) */
+const phoneOwner = (ten, exceptId) =>
+  prisma.user.findFirst({
+    where: {
+      phone: { in: [toStoredPhone(ten), ten, `+91${ten}`] },
+      id: { not: exceptId },
+    },
+    select: { id: true },
+  });
+
+/**
+ * Saves a new phone on the user only after its OTP is checked.
+ * Same number as now -> nothing to verify. -> { user } or { status, message }.
+ */
+export const setVerifiedPhone = async (userId, rawPhone, otp) => {
+  const ten = tenDigits(rawPhone);
+  if (!isValidMobile(ten)) {
+    return { status: 400, message: "Enter a valid 10-digit mobile number" };
+  }
+  const me = await prisma.user.findUnique({ where: { id: userId } });
+  if (!me) return { status: 404, message: "User not found" };
+  if (me.phone && tenDigits(me.phone) === ten) return { user: me }; // unchanged
+
+  if (!String(otp || "").trim()) {
+    return { status: 400, message: "Verify your new mobile number with OTP first." };
+  }
+  const { record, status, message } = await checkPhoneOtp(ten, otp);
+  if (!record) return { status, message };
+
+  if (await phoneOwner(ten, userId)) {
+    return { status: 409, message: "This number is already used by another account." };
+  }
+  try {
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: { phone: toStoredPhone(ten) },
+    });
+    // Used once for a number change
+    await prisma.oTP.deleteMany({ where: { id: record.id } }).catch(() => {});
+    return { user };
+  } catch (err) {
+    if (err?.code === "P2002") {
+      return { status: 409, message: "This number is already used by another account." };
+    }
+    throw err;
+  }
+};
+
+// POST /auth/phone/send-otp  { phone }  — logged in; OTP for adding/changing the phone
+export const sendPhoneChangeOtp = async (req, res, next) => {
+  const ten = tenDigits(req.body?.phone);
+  if (!isValidMobile(ten)) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Enter a valid 10-digit mobile number" });
+  }
+  try {
+    const me = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { phone: true },
+    });
+    if (me?.phone && tenDigits(me.phone) === ten) {
+      return res
+        .status(400)
+        .json({ success: false, message: "This is already your mobile number." });
+    }
+  } catch (err) {
+    return next(err);
+  }
+  return sendOtp(req, res, next);
+};
+
+// PUT /auth/me/phone  { phone, otp }  — logged in; saves the phone after the OTP check
+export const changePhone = async (req, res, next) => {
+  try {
+    const { user, status, message } = await setVerifiedPhone(
+      req.user.id,
+      req.body?.phone,
+      req.body?.otp,
+    );
+    if (!user) return res.status(status).json({ success: false, message });
+    return res.json({
+      success: true,
+      message: "Mobile number updated",
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        name: displayName(user) || null,
+        phone: user.phone,
+        role: user.role,
+      },
+    });
+  } catch (err) {
+    console.error("Change phone error:", err?.message);
+    next(err);
+  }
+};
+
 export const verifyOtp = async (req, res, next) => {
   try {
     const ten = tenDigits(req.body?.phone);
@@ -111,40 +239,8 @@ export const verifyOtp = async (req, res, next) => {
     }
     const phone = toStoredPhone(ten);
 
-    // Latest code sent to this number. A code that was already accepted is
-    // still allowed again until it expires — so if the phone lost signal
-    // after the server logged the user in, tapping Verify again just works
-    // instead of saying "OTP not found".
-    const record = await prisma.oTP.findFirst({
-      where: { mobile: phone },
-      orderBy: { createdAt: "desc" },
-    });
-    if (!record) {
-      return res.status(400).json({
-        success: false,
-        message: "No OTP was sent to this number. Tap Resend OTP.",
-      });
-    }
-    if (record.expiresAt < new Date()) {
-      return res.status(400).json({
-        success: false,
-        message: "This OTP has expired. Tap Resend OTP to get a new one.",
-      });
-    }
-    if ((wrongAttempts.get(record.id) || 0) >= MAX_WRONG_ATTEMPTS) {
-      return res.status(429).json({
-        success: false,
-        message: "Too many wrong attempts. Tap Resend OTP to get a new code.",
-      });
-    }
-    if (!(await bcrypt.compare(otp, record.otp))) {
-      wrongAttempts.set(record.id, (wrongAttempts.get(record.id) || 0) + 1);
-      return res.status(400).json({
-        success: false,
-        message: "Incorrect OTP. Please check the code and try again.",
-      });
-    }
-    wrongAttempts.delete(record.id);
+    const { record, status, message } = await checkPhoneOtp(ten, otp);
+    if (!record) return res.status(status).json({ success: false, message });
 
     // Optional details from the app's login form
     const name = String(req.body?.name || req.body?.fullName || "").trim();
@@ -404,7 +500,6 @@ export const verifyEmailOTP = async (req, res) => {
       user.sellerProfile?.verificationStatus === "APPROVED";
 
     const token = generateToken({ userId: user.id });
-    console.log("User Token:", token);
     const accessToken = generateAccessToken(user);
     const refreshToken = generateRefreshToken();
 
@@ -440,13 +535,24 @@ export const completeProfile = async (req, res) => {
   try {
     const userId = req.user.id;
 
-    const { fullName, lastName, phone } = req.body;
+    const { fullName, lastName, phone, otp } = req.body;
 
     if (!fullName?.trim()) {
       return res.status(400).json({
         success: false,
         message: "fullName name is required",
       });
+    }
+
+    // A new or changed phone is saved only with its OTP (setVerifiedPhone).
+    // No phone sent -> the saved phone stays as it is.
+    if (phone !== undefined && phone !== null && String(phone).trim()) {
+      const result = await setVerifiedPhone(userId, phone, otp);
+      if (!result.user) {
+        return res
+          .status(result.status)
+          .json({ success: false, message: result.message });
+      }
     }
 
     const user = await prisma.user.update({
@@ -456,7 +562,6 @@ export const completeProfile = async (req, res) => {
       data: {
         fullName: fullName.trim(),
         lastName: lastName?.trim() || null,
-        phone: phone?.trim() || null,
       },
     });
 

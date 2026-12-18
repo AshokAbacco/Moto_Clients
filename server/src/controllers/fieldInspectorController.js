@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 import CloudinaryService from "../config/CloudinaryService.js";
+import { setVerifiedPhone } from "./otp.controller.js";
 
 export const updateProfile = async (req, res) => {
   try {
@@ -12,11 +13,20 @@ export const updateProfile = async (req, res) => {
         .json({ success: false, message: "Full name cannot be empty" });
     }
 
+    // A new or changed phone is saved only with its OTP (setVerifiedPhone)
+    if (phone !== undefined && phone !== null && String(phone).trim()) {
+      const result = await setVerifiedPhone(req.user.id, phone, req.body?.otp);
+      if (!result.user) {
+        return res
+          .status(result.status)
+          .json({ success: false, message: result.message });
+      }
+    }
+
     const updated = await prisma.user.update({
       where: { id: req.user.id },
       data: {
         ...(fullName !== undefined ? { fullName: fullName.trim() } : {}),
-        ...(phone !== undefined ? { phone: phone.trim() || null } : {}),
       },
       select: {
         id: true,

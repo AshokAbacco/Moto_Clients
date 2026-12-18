@@ -23,7 +23,10 @@ import {
   completeProfile,
   sendLoginOtp,
   verifyLoginOtp,
+  sendPhoneChangeOtp,
+  changePhone,
 } from "../controllers/otp.controller.js";
+import { limitOtp } from "../controllers/sellUsedVehicles.controller.js";
 
 const router = express.Router();
 
@@ -42,6 +45,10 @@ router.post("/verify-email-otp", verifyEmailOTP);
 router.get("/me", authenticate, getProfile);
 router.get("/profile-image", authenticate, getProfileImage);
 router.put("/me", authenticate, updateProfile);
+
+// Protected — add / change mobile number (saved only after its OTP)
+router.post("/phone/send-otp", authenticate, limitOtp, sendPhoneChangeOtp);
+router.put("/me/phone", authenticate, changePhone);
 router.post("/guest/vehicles", addGuestVehicle);
 
 // Full Name, after verify OTP
