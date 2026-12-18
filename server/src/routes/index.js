@@ -10,6 +10,7 @@ import notificationRoutes from "./notification.routes.js"; // ← NEW
 import sparePartsRoutes from "./sparePartsRoutes.js";
 import chatRoutes from "./chat.routes.js";
 import usedVehiclesRoutes from "./usedVehiclesRoutes.js";
+import { notify } from "../controllers/notify.controller.js";
 
 const router = express.Router();
 
@@ -24,4 +25,5 @@ router.use("/notifications", notificationRoutes);
 router.use("/spare-parts", sparePartsRoutes);
 router.use("/chat", chatRoutes);
 router.use("/used-vehicles", usedVehiclesRoutes);
+router.post("/notify", notify); // garage CRM + parts store -> phone notification (X-Notify-Key)
 export default router;

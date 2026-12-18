@@ -3,7 +3,7 @@
 import { Stack, useRouter, useSegments } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { View, Text, ActivityIndicator, StyleSheet } from "react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 
 import Toast from "react-native-toast-message";
@@ -21,6 +21,7 @@ import { LoginSheetProvider } from "../src/providers/LoginSheetProvider";
 import { getSelectedVehicle } from "../src/features/vehicle/vehicle.service";
 import { UsedVehicleNotifications } from "../src/features/usedVehicles/notifications";
 import ChatWidget from "../src/components/chat/ChatWidget";
+import SplashOverlay from "../src/components/SplashOverlay";
 
 // ─── Custom Toast Config ──────────────────────────────────────────────────────
 // Light, classic toast: white card, thin coloured edge, muted status colour.
@@ -76,7 +77,7 @@ const toastStyles = StyleSheet.create({
 });
 
 // ─── Auth + Vehicle Guard ─────────────────────────────────────────────────────
-function AppGuard({ children }) {
+function AppGuard({ children, onReady }) {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const segments = useSegments();
@@ -110,6 +111,10 @@ function AppGuard({ children }) {
 
   // Block render until auth restore + vehicle check completes.
   // Prevents the login screen flash on cold start with a valid token.
+  useEffect(() => {
+    if (isReady) onReady?.();
+  }, [isReady, onReady]);
+
   if (!isReady) {
     return (
       <View style={styles.loadingWrap}>
@@ -123,6 +128,8 @@ function AppGuard({ children }) {
 
 // ─── Root Layout ──────────────────────────────────────────────────────────────
 export default function RootLayout() {
+  const [appReady, setAppReady] = useState(false);
+  const markReady = useCallback(() => setAppReady(true), []);
   return (
     <>
       <SafeAreaProvider>
@@ -133,7 +140,7 @@ export default function RootLayout() {
                 <CartProvider>
                   <PartsCartProvider>
                     <LoginSheetProvider>
-                      <AppGuard>
+                      <AppGuard onReady={markReady}>
                         <StatusBar style="dark" />
                         <Stack
                           screenOptions={{
@@ -170,6 +177,9 @@ export default function RootLayout() {
           </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>
+
+      {/* Full-screen splash picture until the app is ready */}
+      <SplashOverlay ready={appReady} />
 
       {/* Toast OUTSIDE SafeAreaProvider so it floats above modals */}
       <Toast

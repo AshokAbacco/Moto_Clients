@@ -154,7 +154,9 @@ export default function VehicleBrandScreen() {
           VEHICLE SETUP
         </Text>
         <Text style={[styles.heroTitle, { color: textPrimary }]}>
-          What car do{"\n"}you drive?
+          {type === "bike"
+            ? "What bike do\nyou ride?"
+            : "What car do\nyou drive?"}
         </Text>
         <Text style={[styles.heroSub, { color: textSecondary }]}>
           We'll personalise services for your vehicle

@@ -1,15 +1,22 @@
-// Phone notifications for seller replies and answered buy requests.
+// Phone notifications for the whole app: service bookings, spare-part orders, used-vehicle
+// chats and buy requests. They play the Motor Konnect tune (assets/sounds/alert.wav).
 //
-// Optional on purpose: needs the expo-notifications native module (a new app
-// build) and Firebase / Apple push set up in EAS. Without them everything here
-// does nothing and the rest of the app works as before.
+// Sent by the VehicleHub server through Expo's push service. Needs a build that has
+// expo-notifications, Firebase (google-services.json) and the Apple push key on expo.dev.
+// Without them everything here does nothing and the rest of the app works as before.
 import { useEffect } from "react";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { requireOptionalNativeModule } from "expo";
 import { useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../providers/AuthProvider";
 import { savePushToken } from "../../services/pushToken.service";
+
+// Android plays a channel's sound, and a channel's sound can't change once it exists:
+// use a new channel id if the tune ever changes.
+export const ALERT_CHANNEL = "alerts";
+const ALERT_SOUND = "alert.wav";
 
 let lib;
 const notifications = () => {
@@ -34,15 +41,23 @@ const notifications = () => {
   return lib;
 };
 
+async function createChannel(N) {
+  if (Platform.OS !== "android") return;
+  await N.setNotificationChannelAsync(ALERT_CHANNEL, {
+    name: "Bookings, orders and messages",
+    importance: N.AndroidImportance.HIGH,
+    sound: ALERT_SOUND,
+    vibrationPattern: [0, 250, 150, 250],
+    enableVibrate: true,
+    lockscreenVisibility: N.AndroidNotificationVisibility.PUBLIC,
+  });
+}
+
 async function register(ask) {
   const N = notifications();
   if (!N) return;
   try {
-    if (Platform.OS === "android")
-      await N.setNotificationChannelAsync("default", {
-        name: "Messages and requests",
-        importance: N.AndroidImportance.HIGH,
-      });
+    await createChannel(N); // before asking: Android 13+ shows the permission prompt only once a channel exists
     let { granted, canAskAgain } = await N.getPermissionsAsync();
     if (!granted && ask && canAskAgain)
       ({ granted } = await N.requestPermissionsAsync());
@@ -56,35 +71,51 @@ async function register(ask) {
   }
 }
 
-/** Ask once it is useful: after the buyer starts a chat or sends a request */
+/** Ask again when it is clearly useful (after starting a chat or sending a request) */
 export const askForNotifications = () => register(true);
+
+// Where a tap on a notification opens the app
+const target = (data) => {
+  switch (data?.screen) {
+    case "chat":
+      return data.conversationId
+        ? { pathname: "/used-vehicles/chats/[id]", params: { id: data.conversationId } }
+        : null;
+    case "requests":
+      return "/used-vehicles/requests";
+    case "my-vehicles":
+      return "/used-vehicles/sell";
+    case "buyer-requests":
+      return "/used-vehicles/sell/requests";
+    case "parts-order":
+      return data.orderId
+        ? { pathname: "/parts/orders/[id]", params: { id: data.orderId } }
+        : "/parts/orders";
+    case "bookings":
+      return "/service-history";
+    default:
+      return null;
+  }
+};
 
 /** Mounted once in app/_layout.jsx */
 export function UsedVehicleNotifications() {
   const { user } = useAuth();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const userId = user?.id;
 
+  // Logged in: ask once (the phone won't ask again after "Don't allow") and save this phone
   useEffect(() => {
-    if (userId) register(false);
+    if (userId) register(true);
   }, [userId]);
 
   useEffect(() => {
     const N = notifications();
     if (!N) return;
     const openFrom = (response) => {
-      const data = response?.notification?.request?.content?.data;
-      if (data?.screen === "chat" && data.conversationId)
-        router.push({
-          pathname: "/used-vehicles/chats/[id]",
-          params: { id: data.conversationId },
-        });
-      else if (data?.screen === "requests")
-        router.push("/used-vehicles/requests");
-      else if (data?.screen === "my-vehicles")
-        router.push("/used-vehicles/sell");
-      else if (data?.screen === "buyer-requests")
-        router.push("/used-vehicles/sell/requests");
+      const to = target(response?.notification?.request?.content?.data);
+      if (to) router.push(to);
     };
     // App was closed and opened by tapping the notification
     const first = N.getLastNotificationResponse?.();
@@ -92,9 +123,16 @@ export function UsedVehicleNotifications() {
       openFrom(first);
       N.clearLastNotificationResponse?.();
     }
-    const sub = N.addNotificationResponseReceivedListener(openFrom);
-    return () => sub.remove();
-  }, [router]);
+    const tapped = N.addNotificationResponseReceivedListener(openFrom);
+    // Arrived while the app is open: refresh what it shows
+    const received = N.addNotificationReceivedListener(() =>
+      queryClient.invalidateQueries(),
+    );
+    return () => {
+      tapped.remove();
+      received.remove();
+    };
+  }, [router, queryClient]);
 
   return null;
 }

@@ -88,33 +88,24 @@ const BIKE_FUEL_OPTIONS = [
   },
 ];
 
+// Cars: just the two gearbox types people know
 const TRANSMISSION_OPTIONS = [
   { label: "Manual", icon: "settings-outline", desc: "Gear lever & clutch" },
   {
     label: "Automatic",
     icon: "speedometer-outline",
-    desc: "Self-shifting gears",
+    desc: "No clutch, gears change by themselves",
   },
-  {
-    label: "CVT",
-    icon: "radio-button-on-outline",
-    desc: "Continuously variable",
-  },
-  { label: "DCT / DSG", icon: "git-merge-outline", desc: "Dual-clutch" },
-  { label: "AMT", icon: "construct-outline", desc: "Automated manual" },
 ];
 
+// Bikes: how the engine starts (saved in the same "transmission" field)
 const BIKE_TRANSMISSION_OPTIONS = [
-  { label: "Manual", icon: "settings-outline", desc: "Clutch + gear shifting" },
+  { label: "Self start", icon: "flash-outline", desc: "Button start" },
+  { label: "Kick start", icon: "footsteps-outline", desc: "Kick lever start" },
   {
-    label: "Automatic",
-    icon: "speedometer-outline",
-    desc: "CVT / Scooter automatic",
-  },
-  {
-    label: "Semi-Automatic",
-    icon: "git-branch-outline",
-    desc: "Clutchless gear shifting",
+    label: "Self + Kick start",
+    icon: "swap-horizontal-outline",
+    desc: "Has both",
   },
 ];
 
@@ -404,10 +395,12 @@ export default function VehicleSpecsScreen() {
         {/* ── Transmission ── */}
         <View style={[styles.section, { marginBottom: 40 }]}>
           <Text style={[styles.sectionTitle, { color: textPrimary }]}>
-            Transmission
+            {type === "bike" ? "Start type" : "Transmission"}
           </Text>
           <Text style={[styles.sectionSub, { color: textSecondary }]}>
-            How does your {type === "bike" ? "bike" : "car"} change gears?
+            {type === "bike"
+              ? "How do you start your bike?"
+              : "How does your car change gears?"}
           </Text>
           <View
             style={[

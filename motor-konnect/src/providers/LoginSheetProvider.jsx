@@ -2,65 +2,89 @@ import { createContext, useContext, useRef, useState, useEffect } from "react";
 import {
   View,
   Text,
+  Pressable,
   Modal,
   TouchableOpacity,
   TextInput,
   KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
   StyleSheet,
   Animated,
   Easing,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "./AuthProvider";
 import { useTheme } from "../hooks/useTheme";
 import { setToken } from "../services/storage.service";
 import Toast from "react-native-toast-message";
+import { useRouter } from "expo-router";
 import { apiErrorMessage } from "../services/apiClient";
 const LoginSheetContext = createContext();
 export const useLoginSheet = () => useContext(LoginSheetContext);
 
-// ── 4-box OTP input ───────────────────────────────────────────────────────────
-function OtpInput({ value, onChange, theme }) {
-  const inputs = useRef([]);
-  const digits = value.split("").concat(Array(6).fill("")).slice(0, 6);
+// ── 6-box OTP input ───────────────────────────────────────────────────────────
+// One hidden field holds the whole code, so typing, pasting and SMS autofill all
+// work; the boxes only show it. Boxes shrink to fit narrow phones.
+const OTP_LENGTH = 6;
+function OtpInput({ value, onChange, onComplete, theme, autoFocus = true }) {
+  const input = useRef(null);
+  const [focused, setFocused] = useState(false);
+  const digits = value.split("");
 
-  const handleKey = (text, index) => {
-    const cleaned = text.replace(/\D/g, "").slice(-1);
-    const next = value.split("");
-    next[index] = cleaned;
-    const joined = next.join("").slice(0, 6);
-    onChange(joined);
-    if (cleaned && index < 5) inputs.current[index + 1]?.focus();
-    if (!cleaned && index > 0) inputs.current[index - 1]?.focus();
+  const handleChange = (text) => {
+    const code = text.replace(/\D/g, "").slice(0, OTP_LENGTH);
+    onChange(code);
+    if (code.length === OTP_LENGTH && code !== value) onComplete?.(code);
   };
 
   return (
-    <View style={otpStyles.row}>
-      {digits.map((d, i) => (
-        <TextInput
-          key={i}
-          ref={(r) => (inputs.current[i] = r)}
-          style={[
-            otpStyles.box,
-            {
-              borderColor: d ? theme.colors.primary : theme.colors.border,
-              backgroundColor: d
-                ? theme.colors.primary + "10"
-                : theme.colors.background,
-              color: theme.colors.text,
-            },
-          ]}
-          value={d}
-          onChangeText={(t) => handleKey(t, i)}
-          keyboardType="number-pad"
-          maxLength={1}
-          textAlign="center"
-          selectTextOnFocus
-        />
-      ))}
-    </View>
+    <Pressable
+      onPress={() => input.current?.focus()}
+      accessibilityRole="button"
+      accessibilityLabel={`One-time code, ${value.length} of ${OTP_LENGTH} digits entered`}
+      style={otpStyles.row}
+    >
+      {Array.from({ length: OTP_LENGTH }, (_, i) => {
+        const active = focused && i === Math.min(value.length, OTP_LENGTH - 1);
+        const d = digits[i] || "";
+        return (
+          <View
+            key={i}
+            style={[
+              otpStyles.box,
+              {
+                borderColor:
+                  d || active ? theme.colors.primary : theme.colors.border,
+                borderWidth: active ? 2 : 1.5,
+                backgroundColor: d
+                  ? theme.colors.primary + "10"
+                  : theme.colors.background,
+              },
+            ]}
+          >
+            <Text style={[otpStyles.digit, { color: theme.colors.text }]}>
+              {d}
+            </Text>
+          </View>
+        );
+      })}
+      <TextInput
+        ref={input}
+        value={value}
+        onChangeText={handleChange}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        keyboardType="number-pad"
+        maxLength={OTP_LENGTH}
+        autoFocus={autoFocus}
+        textContentType="oneTimeCode" // iOS: code from Messages above the keyboard
+        autoComplete="sms-otp" // Android: code from the SMS
+        importantForAutofill="yes"
+        caretHidden
+        style={otpStyles.hidden}
+      />
+    </Pressable>
   );
 }
 
@@ -68,16 +92,25 @@ const otpStyles = StyleSheet.create({
   row: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 12,
+    gap: 8,
     marginVertical: 8,
+    alignSelf: "stretch",
   },
   box: {
-    width: 58,
-    height: 58,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    fontSize: 22,
-    fontWeight: "800",
+    flex: 1,
+    maxWidth: 52,
+    aspectRatio: 0.9,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  digit: { fontSize: 22, fontWeight: "800" },
+  // Invisible but covering the boxes: a tap opens the keyboard and a long press offers
+  // Paste. (Not display:none, so the keyboard and autofill still reach it.)
+  hidden: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0,
+    color: "transparent",
   },
 });
 
@@ -90,6 +123,7 @@ function Field({
   keyboardType,
   icon,
   theme,
+  autoComplete,
 }) {
   return (
     <View style={fieldStyles.wrap}>
@@ -119,6 +153,7 @@ function Field({
           placeholder={placeholder}
           placeholderTextColor={theme.colors.textSecondary + "80"}
           keyboardType={keyboardType || "default"}
+          autoComplete={autoComplete}
           autoCorrect={false}
         />
       </View>
@@ -164,6 +199,12 @@ export function LoginSheetProvider({ children }) {
   const [devOtp, setDevOtp] = useState(null);
   const [successMsg, setSuccessMsg] = useState("");
   const busy = useRef(false); // blocks double taps before `loading` re-renders
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const openPage = (path) => {
+    closeLoginSheet();
+    router.push(path);
+  };
 
   // Slide-up animation
   const slideY = useRef(new Animated.Value(400)).current;
@@ -244,7 +285,7 @@ export function LoginSheetProvider({ children }) {
       });
 
       setStep("otp");
-      setResendTimer(30);
+      setResendTimer(60);
     } catch (err) {
       console.log("Send OTP Error:", err?.response?.data || err);
       alert(apiErrorMessage(err, "Failed to send OTP. Please try again."));
@@ -254,9 +295,10 @@ export function LoginSheetProvider({ children }) {
     }
   };
 
-  const handleVerifyOtp = async () => {
+  // code: passed in when the 6th digit arrives (pasted / autofilled), before state updates
+  const handleVerifyOtp = async (code = otp) => {
     if (busy.current) return;
-    if (otp.length < 6) {
+    if (code.length < 6) {
       alert("Please enter the 6-digit OTP");
       return;
     }
@@ -269,7 +311,7 @@ export function LoginSheetProvider({ children }) {
         name,
         phone,
         email,
-        otp,
+        otp: code,
       });
 
       Toast.show({
@@ -310,7 +352,7 @@ export function LoginSheetProvider({ children }) {
         text2: "Please check your phone",
       });
 
-      setResendTimer(30);
+      setResendTimer(60);
       setOtp("");
     } catch (err) {
       alert(apiErrorMessage(err, "Failed to resend OTP"));
@@ -332,8 +374,10 @@ export function LoginSheetProvider({ children }) {
         onRequestClose={closeLoginSheet}
       >
         <>
+          {/* Edge-to-edge Android does not resize the window for the keyboard,
+              so both platforms lift the sheet with padding */}
           <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            behavior="padding"
             style={styles.overlay}
           >
             {/* Backdrop tap to close */}
@@ -349,6 +393,7 @@ export function LoginSheetProvider({ children }) {
                 {
                   backgroundColor: theme.colors.background,
                   borderTopColor: theme.colors.border,
+                  paddingBottom: Math.max(insets.bottom, 12) + 12,
                   transform: [{ translateY: slideY }],
                 },
               ]}
@@ -421,7 +466,10 @@ export function LoginSheetProvider({ children }) {
                   <Field
                     label="Phone Number *"
                     value={phone}
-                    onChangeText={setPhone}
+                    onChangeText={(t) =>
+                      setPhone(t.replace(/\D/g, "").slice(-10))
+                    }
+                    autoComplete="tel"
                     placeholder="10-digit mobile number"
                     keyboardType="phone-pad"
                     icon="call-outline"
@@ -464,8 +512,19 @@ export function LoginSheetProvider({ children }) {
                     ]}
                   >
                     By continuing, you agree to our{" "}
-                    <Text style={{ color: theme.colors.primary }}>Terms</Text> &{" "}
-                    <Text style={{ color: theme.colors.primary }}>
+                    <Text
+                      style={styles.link}
+                      onPress={() => openPage("/terms")}
+                      accessibilityRole="link"
+                    >
+                      Terms
+                    </Text>{" "}
+                    &{" "}
+                    <Text
+                      style={styles.link}
+                      onPress={() => openPage("/privacy")}
+                      accessibilityRole="link"
+                    >
                       Privacy Policy
                     </Text>
                   </Text>
@@ -535,7 +594,12 @@ export function LoginSheetProvider({ children }) {
                   </Text>
 
                   {/* 4-box OTP */}
-                  <OtpInput value={otp} onChange={setOtp} theme={theme} />
+                  <OtpInput
+                    value={otp}
+                    onChange={setOtp}
+                    onComplete={handleVerifyOtp}
+                    theme={theme}
+                  />
 
                   {/* Dev hint */}
                   {devOtp && (
@@ -573,7 +637,7 @@ export function LoginSheetProvider({ children }) {
                       },
                       loading && { opacity: 0.75 },
                     ]}
-                    onPress={handleVerifyOtp}
+                    onPress={() => handleVerifyOtp()}
                     disabled={loading || otp.length < 6}
                     activeOpacity={0.88}
                   >
@@ -636,7 +700,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 26,
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: Platform.OS === "ios" ? 36 : 24,
     borderTopWidth: 0.5,
   },
   handle: {
@@ -701,6 +764,7 @@ const styles = StyleSheet.create({
   },
 
   // Terms
+  link: { color: "#023c69", fontWeight: "700", textDecorationLine: "underline" },
   terms: {
     fontSize: 11,
     textAlign: "center",
