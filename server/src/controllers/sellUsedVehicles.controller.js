@@ -78,6 +78,7 @@ const upload = { upload: true };
 
 export const getSeller = forward("get", () => "/seller");
 export const sendId = forward("post", () => "/seller/id", null, upload);
+export const webLogin = forward("post", () => "/seller/web-login");
 export const myVehicles = forward("get", () => "/seller/vehicles");
 export const myVehicle = forward("get", vehicle());
 export const addVehicle = forward("post", () => "/seller/vehicles", null, upload);

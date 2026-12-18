@@ -94,6 +94,8 @@ export const usedVehiclesApi = {
       { consent: true, ...(aadhaar && { aadhaarMasked: true }) },
       [["pan", pan], ...(aadhaar ? [["aadhaar", aadhaar]] : [])],
     ),
+  /** One-time link that signs this seller in on the VehicleHub website (same account) */
+  webLoginLink: () => data(api.post(`${BASE}/sell/web-login`, null, SLOW)),
   myVehicles: () => data(api.get(`${BASE}/sell/vehicles`, SLOW)),
   myVehicle: (id) => data(api.get(`${BASE}/sell/vehicles/${id}`, SLOW)),
   /** photos: saved ones are links, new ones are picked photos */

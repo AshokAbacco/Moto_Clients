@@ -2,6 +2,7 @@
 import {
   Alert,
   FlatList,
+  Linking,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -249,6 +250,11 @@ function Selling({ info, reload }) {
   const query = useMyVehicles();
   const pull = usePullToRefresh(() => Promise.all([query.refetch(), reload()]));
   const { seller, allowance, idCheckReady } = info;
+  // Signs in on the website with this same account (link works once, for 2 minutes)
+  const website = useAction(() => used.webLoginLink(), {
+    onSuccess: ({ url }) => Linking.openURL(url),
+    onError: toastError,
+  });
 
   return (
     <>
@@ -321,10 +327,29 @@ function Selling({ info, reload }) {
           />
         ) : (
           <Text style={[styles.limit, { color: c.textSecondary }]}>
-            You can sell one vehicle at a time. Mark this one as sold or delete
-            it to add another.
+            {allowance.moreOnWebsite
+              ? `You have ${allowance.limit} unsold vehicles, the most the app allows. Add more on the VehicleHub website with this same account.`
+              : `You can have up to ${allowance.limit} unsold vehicles until your ID is verified. Mark one as sold or delete one to add another.`}
           </Text>
         )}
+        {allowance.limit != null && allowance.canAdd && (
+          <Text style={[styles.count, { color: c.textSecondary }]}>
+            {allowance.open} of {allowance.limit} unsold vehicles
+            {allowance.verified ? "" : " · verify your ID for up to 25"}
+          </Text>
+        )}
+        <PrimaryButton
+          title={
+            allowance.moreOnWebsite
+              ? "Add more on VehicleHub"
+              : "Open on VehicleHub website"
+          }
+          icon="open-outline"
+          variant={allowance.moreOnWebsite ? undefined : "outline"}
+          style={{ marginTop: 8 }}
+          loading={website.isPending}
+          onPress={() => website.mutate()}
+        />
       </View>
     </>
   );
@@ -375,4 +400,5 @@ const styles = StyleSheet.create({
   action: { flex: 1, height: 44, paddingHorizontal: 8 },
   footer: { padding: 12, borderTopWidth: StyleSheet.hairlineWidth },
   limit: { fontSize: 13, lineHeight: 19, textAlign: "center" },
+  count: { fontSize: 12, textAlign: "center", marginTop: 6 },
 });

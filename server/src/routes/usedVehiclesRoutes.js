@@ -34,6 +34,7 @@ router.get("/sell", authenticate, sell.getSeller);
 router.post("/sell/otp", authenticate, sell.limitOtp, sell.sendPhoneOtp);
 router.put("/sell", authenticate, sell.saveSeller);
 router.post("/sell/id", authenticate, sell.sendId);
+router.post("/sell/web-login", authenticate, sell.webLogin); // "Open VehicleHub": one-time sign-in link
 router.get("/sell/vehicles", authenticate, sell.myVehicles);
 router.post("/sell/vehicles", authenticate, sell.addVehicle);
 router.get("/sell/vehicles/:id", authenticate, sell.myVehicle);
