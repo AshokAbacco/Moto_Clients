@@ -42,11 +42,11 @@ export default function ContactSupportCard() {
     switch (action) {
       case "chat":
         Linking.openURL(
-          "https://wa.me/917204986825?text=Hello%20I%20need%20help%20with%20my%20vehicle%20service",
+          "https://wa.me/919972452044?text=Hello%20I%20need%20help%20with%20my%20vehicle%20service",
         ).catch(() => {});
         break;
       case "call":
-        Linking.openURL("tel:+917204986825").catch(() => {});
+        Linking.openURL("tel:+919972452044").catch(() => {});
         break;
       case "email":
         Linking.openURL("mailto:support@themotordesk.com").catch(() => {});

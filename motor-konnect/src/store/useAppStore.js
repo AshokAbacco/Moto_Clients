@@ -14,12 +14,17 @@
 // to real persistence (marked below).
 
 import { create } from "zustand";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getSelectedVehicle } from "../features/vehicle/vehicle.service";
+import { priceTypeForSegment } from "../utils/garageInfo";
 // TODO: uncomment once vehicle.service.js is confirmed
 // import { getSelectedVehicle, setSelectedVehicle } from "../features/vehicle/vehicle.service";
 
 import { API_BASE_URL as BASE_URL } from "../constants/config";
 // No API key in the app: our server adds the CRM key itself (CRM_API_KEY on
 // the server). Keys inside an app can always be extracted.
+
+const HOME_PRIORITY_KEY = "mk_home_priority";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -51,16 +56,41 @@ const useAppStore = create((set, get) => ({
 
   setActiveVehicleType: (type) => {
     set({ activeVehicleType: (type || "SEDAN").toUpperCase() });
-    // TODO: persist via vehicle.service.js once confirmed
+  },
+
+  /** Price by the user's selected car: its segment (SUV, LUXURY…) picks the price row. */
+  setVehicleSegment: (segment) => {
+    const type = priceTypeForSegment(segment);
+    if (type && type !== get().activeVehicleType) set({ activeVehicleType: type });
+  },
+
+  // The user's current position { lat, lng } — used for "x km away" and nearest-first lists
+  userLocation: null,
+  setUserLocation: (loc) => {
+    if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return;
+    const cur = get().userLocation;
+    if (cur && Math.abs(cur.lat - loc.lat) < 1e-4 && Math.abs(cur.lng - loc.lng) < 1e-4) return;
+    set({ userLocation: { lat: loc.lat, lng: loc.lng } });
+  },
+
+  // Home: show "services" or "garages" first
+  homePriority: "services",
+  setHomePriority: (p) => {
+    const v = p === "garages" ? "garages" : "services";
+    set({ homePriority: v });
+    AsyncStorage.setItem(HOME_PRIORITY_KEY, v).catch(() => {});
+  },
+  hydrateHomePriority: async () => {
+    try {
+      const v = await AsyncStorage.getItem(HOME_PRIORITY_KEY);
+      if (v === "garages" || v === "services") set({ homePriority: v });
+    } catch {}
   },
 
   hydrateVehicleType: async () => {
     try {
-      // TODO: replace with real call once vehicle.service.js is available
-      // const vehicle = await getSelectedVehicle();
-      // if (vehicle?.model?.segment) {
-      //   set({ activeVehicleType: vehicle.model.segment.toUpperCase() });
-      // }
+      const vehicle = await getSelectedVehicle();
+      get().setVehicleSegment(vehicle?.model?.segment);
     } catch (e) {
       console.log("hydrateVehicleType error:", e?.message);
     }

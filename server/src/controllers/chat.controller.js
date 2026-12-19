@@ -8,7 +8,7 @@
 // If Gemini is not configured or fails, the bot still answers common
 // questions from the built-in FAQ below, so the chat never shows an error.
 
-const SUPPORT_PHONE = process.env.SUPPORT_PHONE || "+91 77956 92753";
+const SUPPORT_PHONE = process.env.SUPPORT_PHONE || "+91 99724 52044";
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || "support@motorkonnect.com";
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 

@@ -20,6 +20,7 @@ import axios from "axios";
 import { Ionicons } from "@expo/vector-icons";
 import { safeBack } from "../src/utils/navigation";
 import ScreenHeader from "../src/components/common/ScreenHeader";
+import useAppStore from "../src/store/useAppStore";
 
 const BASE_URL =
   process.env.EXPO_PUBLIC_API_URL || "https://moto-clients.onrender.com/api/v1";
@@ -41,7 +42,24 @@ export default function ServiceConfirmScreen() {
   const bookedAtRef = useRef(null);
 
   const { garageId, name, garage } = useLocalSearchParams();
-  const garageData = garage ? JSON.parse(garage) : null;
+  const getGarageById = useAppStore((s) => s.getGarageById);
+  // The garage's full details from the loaded list; the cart's copy fills any gaps
+  const garageData = (() => {
+    let fromCart = null;
+    try {
+      fromCart = garage ? JSON.parse(garage) : null;
+    } catch {}
+    const live = getGarageById(garageId);
+    if (!live) return fromCart;
+    const real = (v) => (v && !/not available/i.test(String(v)) ? v : null);
+    return {
+      ...fromCart,
+      ...live,
+      address: real(live.companyAddress) || real(live.address) || real(fromCart?.address),
+      phone: real(live.phone) || real(fromCart?.phone),
+      email: real(live.email) || real(fromCart?.email),
+    };
+  })();
 
   const total = cartItems.reduce(
     (sum, item) => sum + item.price * (item.quantity || 1),

@@ -16,9 +16,20 @@
  *   - item.pricing: [{ carType, price, discount, discountType }]
  *   - item.price + item.discountValue + item.discountType
  * @param {string} vehicleType - e.g. "SEDAN", "SUV", "LUXURY"
- * @returns {{ final: number, original: number }}
+ * @returns {{ final: number, original: number, discountPct: number }}
+ *   final = price to pay (what goes into the cart), original = before discount
  */
 export function getServicePrice(item, vehicleType) {
+  const r = basePrice(item, vehicleType);
+  const round = (n) => Math.round(n); // whole rupees
+  const final = round(r.final);
+  const original = round(Math.max(r.original, final));
+  const discountPct =
+    original > final && original > 0 ? Math.round(((original - final) / original) * 100) : 0;
+  return { final, original, discountPct };
+}
+
+function basePrice(item, vehicleType) {
   const typeKey = (vehicleType || "SEDAN").toUpperCase();
 
   const applyDiscount = (price, discount, discountType) => {
@@ -51,13 +62,14 @@ export function getServicePrice(item, vehicleType) {
 
   // 3) Fallback — lowest tier available, any car type
   if (item?.pricing?.length) {
-    const prices = item.pricing.map((p) => {
+    let best = null;
+    item.pricing.forEach((p) => {
       const price = parseFloat(p.price || 0);
       const discount = parseFloat(p.discount || 0);
-      return Math.max(applyDiscount(price, discount, p.discountType), 0);
+      const final = Math.max(applyDiscount(price, discount, p.discountType), 0);
+      if (price > 0 && (best === null || final < best.final)) best = { final, original: price };
     });
-    const final = Math.min(...prices);
-    return { final, original: final };
+    if (best) return best;
   }
 
   return { final: 0, original: 0 };

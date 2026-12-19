@@ -11,15 +11,22 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import useAppStore from "../../../store/useAppStore";
 import { getLowestPriceForGarage } from "../../../utils/pricing";
+import VerifiedBadge from "../../../components/VerifiedBadge";
+import {
+  distanceKm,
+  formatDistance,
+  garageAddress,
+} from "../../../utils/garageInfo";
 
 const PRIMARY_BLUE = "#1E3A5F";
 
-export default function GarageList({ garages, loading, title }) {
+export default function GarageList({ garages, loading, title, onViewAll, totalCount }) {
   const router = useRouter();
   // ✅ Reads directly from the global store now — no more prop drilling
   // selectedVehicleType down from HomeScreen -> SectionRenderer -> here.
   const activeVehicleType = useAppStore((s) => s.activeVehicleType);
   const garageError = useAppStore((s) => s.garageError);
+  const userLocation = useAppStore((s) => s.userLocation);
 
   if (loading)
     return (
@@ -39,6 +46,7 @@ export default function GarageList({ garages, loading, title }) {
   const renderItem = ({ item }) => {
     const garageId = item.id ?? item.userId;
     const lowestPrice = getLowestPriceForGarage(item, activeVehicleType);
+    const distance = formatDistance(distanceKm(userLocation, item));
 
     return (
       <TouchableOpacity
@@ -54,10 +62,7 @@ export default function GarageList({ garages, loading, title }) {
         }
       >
         <View style={styles.cardHeader}>
-          <View style={styles.verifiedBadge}>
-            <Ionicons name="checkmark-circle" size={12} color={PRIMARY_BLUE} />
-            <Text style={styles.verifiedText}>PRO</Text>
-          </View>
+          <VerifiedBadge verified={!!item.isVerified} height={26} />
           <View style={styles.ratingGroup}>
             <Ionicons name="star" size={10} color="#B8862B" />
             <Text style={styles.ratingText}>
@@ -73,9 +78,15 @@ export default function GarageList({ garages, loading, title }) {
           <View style={styles.locationContainer}>
             <Ionicons name="location" size={10} color="#8A919C" />
             <Text style={styles.address} numberOfLines={1}>
-              {item.address || "Main Workshop"}
+              {garageAddress(item) || "Address not added"}
             </Text>
           </View>
+          {distance && (
+            <View style={styles.locationContainer}>
+              <Ionicons name="navigate" size={10} color={PRIMARY_BLUE} />
+              <Text style={styles.distanceText}>{distance} away</Text>
+            </View>
+          )}
         </View>
 
         <View style={styles.vehicleTypeTag}>
@@ -100,7 +111,16 @@ export default function GarageList({ garages, loading, title }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>{title || "Nearby Workshops"}</Text>
+      <View style={styles.titleRow}>
+        <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>{title || "Nearby Workshops"}</Text>
+        {onViewAll && (
+          <TouchableOpacity onPress={onViewAll} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={styles.viewAll}>
+              View all{totalCount ? ` (${totalCount})` : ""}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
       <FlatList
         data={garages}
         numColumns={2}
@@ -116,6 +136,14 @@ export default function GarageList({ garages, loading, title }) {
 
 const styles = StyleSheet.create({
   container: { marginTop: 15 },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  viewAll: { fontSize: 13, fontWeight: "700", color: PRIMARY_BLUE },
+  distanceText: { fontSize: 11, fontWeight: "700", color: PRIMARY_BLUE, marginLeft: 4 },
   sectionTitle: {
     fontSize: 18,
     fontWeight: "800",

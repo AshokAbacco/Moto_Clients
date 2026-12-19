@@ -21,7 +21,7 @@ const SOS_SERVICES = [
     icon: "disc-outline",
     color: "#1E3A5F",
     urgent: false,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "fuel-assistance",
@@ -30,7 +30,7 @@ const SOS_SERVICES = [
     icon: "water-outline",
     color: "#1E3A5F",
     urgent: false,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "battery-jumpstart",
@@ -39,7 +39,7 @@ const SOS_SERVICES = [
     icon: "battery-charging-outline",
     color: "#1E3A5F",
     urgent: false,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "fluid-leakage",
@@ -48,7 +48,7 @@ const SOS_SERVICES = [
     icon: "alert-circle-outline",
     color: "#B3261E",
     urgent: true,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "engine-scan",
@@ -57,7 +57,7 @@ const SOS_SERVICES = [
     icon: "build-outline",
     color: "#1E3A5F",
     urgent: false,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "wheel-lift",
@@ -66,7 +66,7 @@ const SOS_SERVICES = [
     icon: "car-sport-outline",
     color: "#B3261E",
     urgent: true,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "starter-issue",
@@ -75,7 +75,7 @@ const SOS_SERVICES = [
     icon: "flash-outline",
     color: "#1E3A5F",
     urgent: false,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "flatbed",
@@ -84,7 +84,7 @@ const SOS_SERVICES = [
     icon: "trail-sign-outline",
     color: "#B3261E",
     urgent: true,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "clutch",
@@ -93,7 +93,7 @@ const SOS_SERVICES = [
     icon: "settings-outline",
     color: "#1E3A5F",
     urgent: false,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "accident",
@@ -102,7 +102,7 @@ const SOS_SERVICES = [
     icon: "alert-circle-outline",
     color: "#B3261E",
     urgent: true,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "flood",
@@ -111,7 +111,7 @@ const SOS_SERVICES = [
     icon: "rainy-outline",
     color: "#B3261E",
     urgent: true,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "brake",
@@ -120,7 +120,7 @@ const SOS_SERVICES = [
     icon: "warning-outline",
     color: "#B3261E",
     urgent: true,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "dashboard-light",
@@ -129,7 +129,7 @@ const SOS_SERVICES = [
     icon: "speedometer-outline",
     color: "#1E3A5F",
     urgent: false,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
   {
     id: "wrong-fuel",
@@ -138,7 +138,7 @@ const SOS_SERVICES = [
     icon: "flask-outline",
     color: "#B3261E",
     urgent: true,
-    phone: "+917795692753",
+    phone: "+919972452044",
   },
 ];
 
