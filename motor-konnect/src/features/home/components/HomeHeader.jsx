@@ -1,7 +1,8 @@
 import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../../hooks/useTheme.js";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import useAppStore from "../../../store/useAppStore";
 import {
   getSelectedVehicle,
   setSelectedVehicle,
@@ -21,6 +22,13 @@ export default function HomeHeader() {
   const [city, setCity] = useState(null);
   const [fullAddress, setFullAddress] = useState(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const setVehicleSegment = useAppStore((s) => s.setVehicleSegment);
+  const setUserLocation = useAppStore((s) => s.setUserLocation);
+
+  // Prices follow the selected car's type (SUV, Sedan, Luxury…)
+  useEffect(() => {
+    setVehicleSegment(vehicle?.model?.segment);
+  }, [vehicle?.model?.segment]);
 
   // ✅ Runs every time Home screen comes into focus (e.g. back from VehiclesScreen)
   useFocusEffect(
@@ -41,6 +49,7 @@ export default function HomeHeader() {
       const loc = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
+      setUserLocation({ lat: loc.coords.latitude, lng: loc.coords.longitude });
       const [place] = await Location.reverseGeocodeAsync({
         latitude: loc.coords.latitude,
         longitude: loc.coords.longitude,

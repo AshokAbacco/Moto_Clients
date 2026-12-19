@@ -20,7 +20,7 @@ import api from "../../services/apiClient";
 // The chatbot runs on our server (POST /api/chat). The Gemini key and all the
 // bot's knowledge about Motor Konnect live there (server/src/controllers/
 // chat.controller.js) — never put an API key in the app; it gets leaked.
-const SUPPORT_PHONE = "+91 77956 92753";
+const SUPPORT_PHONE = "+91 99724 52044";
 
 const BRAND = {
   bg: "#F6F7F9",

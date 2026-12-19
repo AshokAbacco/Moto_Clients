@@ -16,7 +16,7 @@ const SAFETY_STATS = [
 
 export default function SafetyBanner() {
   const handleCall = () => {
-    Linking.openURL("tel:+918000000000").catch(() => {});
+    Linking.openURL("tel:+919972452044").catch(() => {});
   };
 
   return (

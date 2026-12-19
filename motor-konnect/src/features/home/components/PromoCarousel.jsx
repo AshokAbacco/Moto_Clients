@@ -19,6 +19,7 @@ import {
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
+import { uniqueServiceNames } from "../../../utils/packages";
 
 const { width } = Dimensions.get("window");
 const CARD_WIDTH = width * 0.92;
@@ -44,6 +45,13 @@ export default function PremiumPromoCarousel({ banners = [] }) {
     }
   });
 
+  // The whole card opens the package page (it reads the package from `packageData`)
+  const openPackage = (item) =>
+    router.push({
+      pathname: `/package-details/${item.id}`,
+      params: { packageData: JSON.stringify(item) },
+    });
+
   if (!banners.length) return null;
 
   return (
@@ -60,7 +68,13 @@ export default function PremiumPromoCarousel({ banners = [] }) {
         contentContainerStyle={{ paddingHorizontal: 16 }}
         keyExtractor={(_, i) => i.toString()}
         renderItem={({ item }) => (
-          <View style={styles.cardWrapper}>
+          <TouchableOpacity
+            style={styles.cardWrapper}
+            activeOpacity={0.9}
+            onPress={() => openPackage(item)}
+            accessibilityRole="button"
+            accessibilityLabel={`${item?.name || "Package"}, view details`}
+          >
             <LinearGradient
               colors={["#14243B", "#1E3A5F", "#1E3A5F"]}
               start={{ x: 0, y: 0 }}
@@ -81,7 +95,7 @@ export default function PremiumPromoCarousel({ banners = [] }) {
               </Text>
 
               <View style={styles.servicesBox}>
-                {item?.services?.slice(0, 2).map((s, i) => (
+                {uniqueServiceNames(item?.services).slice(0, 2).map((name, i) => (
                   <View key={i} style={styles.serviceRow}>
                     <Ionicons
                       name="checkmark-circle"
@@ -89,7 +103,7 @@ export default function PremiumPromoCarousel({ banners = [] }) {
                       color="#6DB892"
                     />
                     <Text style={styles.serviceText} numberOfLines={1}>
-                      {s?.serviceName}
+                      {name}
                     </Text>
                   </View>
                 ))}
@@ -107,29 +121,15 @@ export default function PremiumPromoCarousel({ banners = [] }) {
                   </Text>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.btn}
-                  activeOpacity={0.7}
-                  onPress={() =>
-                    // ✅ FIX: package-details/[id].jsx reads `packageData` (a JSON
-                    // string), not the id, to build the page — it never fetches by id.
-                    // Passing only item.id left `packageData` undefined, so pkg was
-                    // always null and the screen rendered blank. We already have the
-                    // full package object in memory here, so just forward it.
-                    router.push({
-                      pathname: `/package-details/${item.id}`,
-                      params: { packageData: JSON.stringify(item) },
-                    })
-                  }
-                >
+                <View style={styles.btn}>
                   <Text style={styles.btnText}>View Details</Text>
-                  <Ionicons name="eye-outline" size={14} color="#fff" />
-                </TouchableOpacity>
+                  <Ionicons name="chevron-forward" size={14} color="#fff" />
+                </View>
               </View>
 
               <View style={styles.decor} />
             </LinearGradient>
-          </View>
+          </TouchableOpacity>
         )}
       />
 
