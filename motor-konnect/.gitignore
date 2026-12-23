@@ -42,3 +42,5 @@ app-example
 /ios
 /android
 .env
+# Firebase settings for this app (keep out of the public repository)
+/google-services.json

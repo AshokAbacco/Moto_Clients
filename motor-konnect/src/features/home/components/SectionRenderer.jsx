@@ -5,7 +5,9 @@ import CuratedServices from "./CuratedServices";
 import AssistBanner from "./AssistBanner";
 import VehicleSelector from "./VehicleSelector";
 import GarageList from "./GarageList";
+import HomeUsedVehicles from "../../usedVehicles/HomeUsedVehicles";
 import ServiceCardList from "../../../components/ServiceCardList";
+import HomePriorityToggle from "./HomePriorityToggle";
 // ❌ UnifiedSearchResults.jsx is replaced by ServiceCardList — delete that
 // file, nothing imports it anymore.
 // Note: ServiceCategories.jsx also still exists in this folder but is not
@@ -26,7 +28,21 @@ export default function SectionRenderer({ section }) {
       );
 
     case "garages":
-      return <GarageList garages={section.data} loading={section.loading} />;
+      return (
+        <GarageList
+          garages={section.data}
+          loading={section.loading}
+          title={section.title}
+          onViewAll={section.onViewAll}
+          totalCount={section.totalCount}
+        />
+      );
+
+    case "priorityToggle":
+      return <HomePriorityToggle />;
+
+    case "usedVehicles":
+      return <HomeUsedVehicles />;
 
     case "curated":
       return <CuratedServices data={section.data} />;
@@ -47,6 +63,9 @@ export default function SectionRenderer({ section }) {
           rows={section.data}
           loading={section.loading}
           title={section.title}
+          emptyText={section.emptyText}
+          onViewAll={section.onViewAll}
+          totalCount={section.totalCount}
         />
       );
 

@@ -1,7 +1,8 @@
 import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../../hooks/useTheme.js";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import useAppStore from "../../../store/useAppStore";
 import {
   getSelectedVehicle,
   setSelectedVehicle,
@@ -21,13 +22,20 @@ export default function HomeHeader() {
   const [city, setCity] = useState(null);
   const [fullAddress, setFullAddress] = useState(null);
   const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const setVehicleSegment = useAppStore((s) => s.setVehicleSegment);
+  const setUserLocation = useAppStore((s) => s.setUserLocation);
+
+  // Prices follow the selected car's type (SUV, Sedan, Luxury…)
+  useEffect(() => {
+    setVehicleSegment(vehicle?.model?.segment);
+  }, [vehicle?.model?.segment]);
 
   // ✅ Runs every time Home screen comes into focus (e.g. back from VehiclesScreen)
   useFocusEffect(
     useCallback(() => {
       fetchLiveLocation();
       loadVehicle();
-    }, [user])
+    }, [user]),
   );
 
   const fetchLiveLocation = async () => {
@@ -41,6 +49,7 @@ export default function HomeHeader() {
       const loc = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
+      setUserLocation({ lat: loc.coords.latitude, lng: loc.coords.longitude });
       const [place] = await Location.reverseGeocodeAsync({
         latitude: loc.coords.latitude,
         longitude: loc.coords.longitude,
@@ -126,10 +135,10 @@ export default function HomeHeader() {
 
   const isDark = theme.dark;
   const surface = isDark ? "#1c1c1e" : "#ffffff";
-  const border = isDark ? "#3a3a3c" : "#e8e8e8";
-  const textPrimary = isDark ? "#f5f5f5" : "#111111";
-  const textSecondary = isDark ? "#8e8e93" : "#6b6b6b";
-  const imageBg = isDark ? "#2a2a2c" : "#f2f2f7";
+  const border = isDark ? "#3a3a3c" : "#E3E6EB";
+  const textPrimary = isDark ? "#F6F7F9" : "#1A1D23";
+  const textSecondary = isDark ? "#8A919C" : "#6B7280";
+  const imageBg = isDark ? "#2a2a2c" : "#EEF0F3";
   const accent = theme.colors.primary;
 
   return (
@@ -207,7 +216,10 @@ export default function HomeHeader() {
 
             {vehicle.model?.segment ? (
               <View
-                style={[styles.segmentBadge, { backgroundColor: accent + "15" }]}
+                style={[
+                  styles.segmentBadge,
+                  { backgroundColor: accent + "15" },
+                ]}
               >
                 <Text style={[styles.segmentText, { color: accent }]}>
                   {vehicle.model.segment.replace("_", " ")}

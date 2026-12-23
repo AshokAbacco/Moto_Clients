@@ -8,14 +8,17 @@
 //
 // ✅ Grid layout: rendered 2-per-row (see ServiceCardList numColumns=2).
 
-import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import useAppStore from "../store/useAppStore";
 import { getServicePrice } from "../utils/pricing";
 import { useAddToCart } from "../hooks/useAddToCart";
+import ServiceImage from "./ServiceImage";
+import VerifiedBadge from "./VerifiedBadge";
+import { distanceKm, formatDistance } from "../utils/garageInfo";
 
-const PRIMARY_BLUE = "#007AFF";
+const PRIMARY_BLUE = "#1E3A5F";
 
 /**
  * @param {object} item - a flattened row from search.service.js
@@ -30,12 +33,15 @@ const PRIMARY_BLUE = "#007AFF";
 export default function ServiceCard({ item, garage }) {
   const router = useRouter();
   const activeVehicleType = useAppStore((s) => s.activeVehicleType);
+  const userLocation = useAppStore((s) => s.userLocation);
   const { addServiceToCart, isInCart, removeFromCart } = useAddToCart();
 
   const serviceId = item.serviceId ?? item.id;
   const added = isInCart(serviceId);
-  const { final, original } = getServicePrice(item, activeVehicleType);
+  const { final, original, discountPct } = getServicePrice(item, activeVehicleType);
   const hasDiscount = original > final;
+  const distance = formatDistance(distanceKm(userLocation, garage));
+  const rating = item.rating ?? item.garageRating ?? 4.0;
 
   const handleCardPress = () => {
     router.push({
@@ -74,23 +80,16 @@ export default function ServiceCard({ item, garage }) {
       onPress={handleCardPress}
     >
       <View style={styles.imageWrap}>
-        {item.image ? (
-          <Image
-            source={{ uri: item.image }}
-            style={styles.image}
-            resizeMode="cover"
-          />
-        ) : (
-          <Ionicons name="construct-outline" size={26} color="#B0B0B8" />
-        )}
+        <ServiceImage uri={item.image || item.images?.[0]} style={styles.image} />
 
-        {item.garageVerified && (
-          <View style={styles.verifiedBadge}>
-            <Ionicons name="checkmark-circle" size={10} color={PRIMARY_BLUE} />
-            <Text style={styles.verifiedText}>Verified</Text>
+        {hasDiscount && (
+          <View style={styles.discountTag}>
+            <Text style={styles.discountTagText}>{discountPct}% OFF</Text>
           </View>
         )}
       </View>
+
+      <VerifiedBadge verified={!!item.garageVerified} height={24} style={styles.badge} />
 
       <View style={styles.info}>
         <Text style={styles.serviceName} numberOfLines={2}>
@@ -98,22 +97,27 @@ export default function ServiceCard({ item, garage }) {
         </Text>
 
         <View style={styles.garageLine}>
-          <Ionicons name="storefront-outline" size={10} color="#8E8E93" />
+          <Ionicons name="storefront-outline" size={10} color="#8A919C" />
           <Text style={styles.garageName} numberOfLines={1}>
             {item.garageName ?? "Unknown Garage"}
           </Text>
         </View>
 
         <View style={styles.ratingRow}>
-          <Ionicons name="star" size={11} color="#FFB800" />
-          <Text style={styles.rating}>
-            {Number(item.garageRating ?? 4.5).toFixed(1)}
-          </Text>
+          <Ionicons name="star" size={11} color="#B8862B" />
+          <Text style={styles.rating}>{Number(rating).toFixed(1)}</Text>
+          {distance && (
+            <>
+              <Text style={styles.dot}>•</Text>
+              <Ionicons name="navigate-outline" size={10} color="#8A919C" />
+              <Text style={styles.distance}>{distance}</Text>
+            </>
+          )}
         </View>
 
         <View style={styles.priceRow}>
-          <Text style={styles.price}>₹{final}</Text>
           {hasDiscount && <Text style={styles.originalPrice}>₹{original}</Text>}
+          <Text style={styles.price}>₹{final}</Text>
         </View>
       </View>
 
@@ -138,37 +142,37 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: "#F0F0F0",
+    borderColor: "#E3E6EB",
   },
   imageWrap: {
     width: "100%",
     height: 90,
     borderRadius: 12,
-    backgroundColor: "#F5F6FA",
+    backgroundColor: "#F6F7F9",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
     marginBottom: 10,
   },
   image: { width: "100%", height: "100%" },
-  verifiedBadge: {
+  discountTag: {
     position: "absolute",
     top: 6,
     left: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    backgroundColor: "rgba(255,255,255,0.92)",
+    backgroundColor: "#16A34A",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  verifiedText: { fontSize: 8, fontWeight: "800", color: PRIMARY_BLUE },
+  discountTagText: { fontSize: 9, fontWeight: "800", color: "#fff" },
+  badge: { marginBottom: 6, marginLeft: -2 },
+  dot: { fontSize: 10, color: "#B0B6BF", marginHorizontal: 2 },
+  distance: { fontSize: 11, color: "#6B7280", fontWeight: "600" },
   info: { marginBottom: 10 },
   serviceName: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#1a1a1a",
+    color: "#1A1D23",
     minHeight: 34, // keeps 2-line names aligned across the row
   },
   garageLine: {
@@ -177,14 +181,14 @@ const styles = StyleSheet.create({
     gap: 4,
     marginTop: 6,
   },
-  garageName: { fontSize: 11, color: "#8E8E93", fontWeight: "500", flex: 1 },
+  garageName: { fontSize: 11, color: "#8A919C", fontWeight: "500", flex: 1 },
   ratingRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
     marginTop: 3,
   },
-  rating: { fontSize: 11, color: "#1a1a1a", fontWeight: "600" },
+  rating: { fontSize: 11, color: "#1A1D23", fontWeight: "600" },
   priceRow: {
     flexDirection: "row",
     alignItems: "baseline",
@@ -194,7 +198,7 @@ const styles = StyleSheet.create({
   price: { fontSize: 15, fontWeight: "800", color: PRIMARY_BLUE },
   originalPrice: {
     fontSize: 11,
-    color: "#B0B0B8",
+    color: "#8A919C",
     textDecorationLine: "line-through",
   },
   addBtn: {
@@ -206,6 +210,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  addedBtn: { backgroundColor: "#22C55E" },
+  addedBtn: { backgroundColor: "#2E7D5B" },
   addBtnText: { color: "#fff", fontSize: 12, fontWeight: "700" },
 });

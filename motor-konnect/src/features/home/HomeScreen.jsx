@@ -10,7 +10,7 @@ import StickyHeader from "./components/StickyHeader";
 import HomeHeader from "./components/HomeHeader";
 import api from "../../services/apiClient";
 import {
-  flattenGarageMatches,
+  searchGaragesAndServices,
   flattenAllGarageServices,
   flattenGarage,
 } from "../../services/search.service";
@@ -20,6 +20,12 @@ import { useAuth } from "../../providers/AuthProvider";
 import { useLoginSheet } from "../../providers/LoginSheetProvider";
 import useAppStore from "../../store/useAppStore";
 import CartBar from "../../features/gostore/components/CartBar";
+import { useRouter } from "expo-router";
+import { sortByDistance } from "../../utils/garageInfo";
+
+// How many cards Home shows before "View all"
+const HOME_SERVICES = 6;
+const HOME_GARAGES = 4;
 
 export default function HomeScreen() {
   const { theme } = useTheme();
@@ -49,122 +55,21 @@ export default function HomeScreen() {
   const hydrateGarages = useAppStore((s) => s.hydrateGarages);
   const refreshGarages = useAppStore((s) => s.refreshGarages);
   const getGarageById = useAppStore((s) => s.getGarageById);
+  const userLocation = useAppStore((s) => s.userLocation);
+  const homePriority = useAppStore((s) => s.homePriority);
+  const hydrateHomePriority = useAppStore((s) => s.hydrateHomePriority);
+  const router = useRouter();
+
+  useEffect(() => {
+    hydrateHomePriority();
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       hydrateVehicleType();
-      hydrateGarages(); // no-ops if already loaded
+      hydrateGarages({ maxAgeMs: 60 * 1000 }); // reloads in the background if older than a minute
     }, []),
   );
-
-  // ──────────────────────────────────────────────────────────────
-  // 🔍 DEBUG: dump the raw shape of garages + one nested service the
-  // moment they're loaded. This is what we actually need to see to fix
-  // category filtering for real instead of guessing again — specifically
-  // whether any nested service object carries a vehicleType/category
-  // field, and what it's actually called.
-  // Remove this whole block once that's confirmed.
-  // ──────────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!garages.length) {
-      console.log("🔍 [DEBUG] garages: none loaded yet");
-      return;
-    }
-
-    console.log(`🔍 [DEBUG] garages loaded: ${garages.length}`);
-
-    // Log EVERY garage's name + service count, not just the first one
-    // with services — we need to see if category is guessable across
-    // ALL of them, not just one.
-    garages.forEach((g) => {
-      const mainNames = (g.services || []).map((m) => m.name);
-      console.log(
-        `🔍 [DEBUG] Garage "${g.companyName || g.name}" (id ${g.id ?? g.userId}) — ` +
-          `${g.services?.length || 0} main service group(s): ${JSON.stringify(mainNames)}`,
-      );
-    });
-
-    // 🔍 DEBUG: for EVERY garage, log every main group's name and the
-    // distinct pricing.carType values found under it. Testing a theory:
-    // "AC Services & Repair" groups showed carType SEDAN/SUV (car-only
-    // body types) — if a group explicitly named "Bike Services" shows
-    // DIFFERENT carType values, then pricing.carType itself is a real,
-    // reliable per-service category signal, better than the often-generic
-    // main-group name.
-    garages.forEach((g) => {
-      g.services?.forEach((main) => {
-        const carTypesInThisGroup = new Set();
-        main.sections?.forEach((section) => {
-          section.services?.forEach((svc) => {
-            svc.pricing?.forEach((p) => carTypesInThisGroup.add(p.carType));
-            console.log(
-              `🔍 [DEBUGss] "${g.companyName || g.name}" > "${main.name}" > "${svc.name}" ` +
-                `vehicleType: ${JSON.stringify(svc.vehicleType)}`,
-            );
-          });
-        });
-        console.log(
-          `🔍 [DEBUG] "${g.companyName || g.name}" -> MAIN "${main.name}" ` +
-            `carType values seen: ${JSON.stringify([...carTypesInThisGroup])}`,
-        );
-      });
-    });
-
-    const garageWithServices = garages.find((g) => g.services?.length > 0);
-    if (!garageWithServices) {
-      console.log(
-        "🔍 [DEBUG] NONE of the loaded garages have any active services.",
-      );
-      return;
-    }
-
-    console.log(
-      "🔍 [DEBUG] Inspecting garage:",
-      garageWithServices.companyName || garageWithServices.name,
-      "| id:",
-      garageWithServices.id ?? garageWithServices.userId,
-    );
-
-    // Log every MAIN service's name and every SECTION's name under it —
-    // this is what we need to see whether category hides in these names
-    // (e.g. "Car AC Repair" vs a shared generic "AC Repair").
-    garageWithServices.services?.forEach((main, mi) => {
-      console.log(`🔍 [DEBUG]   MAIN[${mi}] name: "${main.name}"`);
-      main.sections?.forEach((section, si) => {
-        console.log(
-          `🔍 [DEBUG]     SECTION[${si}] name: "${section.name}" (${section.services?.length || 0} services)`,
-        );
-      });
-    });
-
-    const firstMain = garageWithServices.services?.[0];
-    const firstSection = firstMain?.sections?.[0];
-    const firstSvc = firstSection?.services?.[0];
-    if (firstSvc) {
-      console.log(
-        "🔍 [DEBUG] First SUB-SERVICE full object:",
-        JSON.stringify(firstSvc, null, 2),
-      );
-      console.log(
-        "🔍 [DEBUG] Candidate category fields — vehicleType:",
-        firstSvc.vehicleType,
-        "| vehicleTypeId:",
-        firstSvc.vehicleTypeId,
-        "| vehicleTypeName:",
-        firstSvc.vehicleTypeName,
-        "| category:",
-        firstSvc.category,
-      );
-    }
-  }, [garages]);
-
-  // 🔍 DEBUG: log every time the category filter changes and how many
-  // rows survive it, so we can see whether filtering is doing anything
-  // at all right now.
-  useEffect(() => {
-    console.log(`🔍 [DEBUG] category changed to: ${category}`);
-  }, [category]);
-  // ──────────────────────────────────────────────────────────────
 
   useEffect(() => {
     loadServices();
@@ -210,12 +115,9 @@ export default function HomeScreen() {
     let cancelled = false;
     const run = async () => {
       setSearching(true);
-      const garageRows = flattenGarageMatches(garages, q);
-      console.log(
-        `🔍 [DEBUG] search "${q}" -> ${garageRows.length} garage-linked matches`,
-      );
+      const found = searchGaragesAndServices(garages, q);
       if (!cancelled) {
-        setSearchResults({ garageRows });
+        setSearchResults({ garageRows: found.services, garages: found.garages });
         setSearching(false);
       }
     };
@@ -231,16 +133,18 @@ export default function HomeScreen() {
 
   // ✅ Real, garage-linked, ACTIVE services for Home's default listing,
   // filtered by the selected CAR/BIKE/WASHING button.
-  const garageServiceRows = useMemo(() => {
-    const rows = flattenAllGarageServices(garages, { limit: 20, category });
-    console.log(
-      `🔍 [DEBUG] flattenAllGarageServices(category="${category}") -> ${rows.length} rows`,
-      rows.length
-        ? `| sample: ${rows[0]?.serviceName} @ ${rows[0]?.garageName}`
-        : "",
-    );
-    return rows;
-  }, [garages, category]);
+  // All services for the selected Car/Bike/Washing button, nearest garage first
+  const allServiceRows = useMemo(() => {
+    const rows = flattenAllGarageServices(garages, { limit: Infinity, category });
+    return sortByDistance(rows, userLocation, (r) => getGarageById(r.garageId));
+  }, [garages, category, userLocation]);
+  const garageServiceRows = allServiceRows.slice(0, HOME_SERVICES);
+
+  // Garages, nearest first
+  const sortedGarages = useMemo(
+    () => sortByDistance(garages, userLocation),
+    [garages, userLocation],
+  );
 
   // ✅ "More from this garage" — once the cart is locked to a garage,
   // show the rest of that garage's active services right on Home.
@@ -267,14 +171,29 @@ export default function HomeScreen() {
 
   const sections = useMemo(() => {
     if (isSearching) {
-      return [
-        {
-          id: "garage-matches",
-          type: "unifiedSearch",
-          data: searchResults?.garageRows || [],
-          loading: searching,
-        },
-      ];
+      const q = searchQuery.trim();
+      const matchedGarages = searchResults?.garages || [];
+      const garageSection = matchedGarages.length
+        ? {
+            id: "garage-name-matches",
+            type: "garages",
+            data: matchedGarages,
+            title: "Garages",
+          }
+        : null;
+      const serviceSection = {
+        id: "garage-matches",
+        type: "unifiedSearch",
+        data: searchResults?.garageRows || [],
+        loading: searching || garageLoading,
+        title: matchedGarages.length ? "Services" : undefined,
+        emptyText: `No services match "${q}". Try another word.`,
+      };
+      return (
+        homePriority === "garages"
+          ? [garageSection, serviceSection]
+          : [serviceSection, garageSection]
+      ).filter(Boolean);
     }
 
     const sects = [
@@ -296,15 +215,37 @@ export default function HomeScreen() {
       });
     }
 
+    const servicesSection = {
+      id: "services",
+      type: "unifiedSearch",
+      data: garageServiceRows,
+      loading: garageLoading,
+      title: "Popular Services Near You",
+      totalCount: allServiceRows.length,
+      onViewAll:
+        allServiceRows.length > garageServiceRows.length
+          ? () => router.push({ pathname: "/all-services", params: { category } })
+          : undefined,
+    };
+    const garagesSection = {
+      id: "garages",
+      type: "garages",
+      data: sortedGarages.slice(0, HOME_GARAGES),
+      loading: garageLoading,
+      title: "Garages Near You",
+      totalCount: sortedGarages.length,
+      onViewAll:
+        sortedGarages.length > HOME_GARAGES
+          ? () => router.push("/all-garages")
+          : undefined,
+    };
+
     sects.push(
-      {
-        id: "services",
-        type: "unifiedSearch",
-        data: garageServiceRows,
-        loading: garageLoading,
-        title: "Popular Services Near You",
-      },
-      { id: "garages", type: "garages", data: garages, loading: garageLoading },
+      { id: "priority", type: "priorityToggle" },
+      ...(homePriority === "garages"
+        ? [garagesSection, servicesSection]
+        : [servicesSection, garagesSection]),
+      { id: "used-vehicles", type: "usedVehicles" },
       { id: "membership", type: "membership" },
       { id: "curated", type: "curated", data: packages },
       { id: "assist", type: "assist" },
@@ -313,6 +254,9 @@ export default function HomeScreen() {
     return sects;
   }, [
     garageServiceRows,
+    allServiceRows,
+    sortedGarages,
+    homePriority,
     moreFromGarageRows,
     activeCartGarageName,
     packages,
@@ -323,6 +267,7 @@ export default function HomeScreen() {
     isSearching,
     searchResults,
     searching,
+    searchQuery,
   ]);
 
   return (
@@ -352,7 +297,7 @@ export default function HomeScreen() {
             </View>
           ) : null
         }
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
           { useNativeDriver: false },
